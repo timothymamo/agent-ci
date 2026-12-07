@@ -138,8 +138,8 @@ type Config struct {
 	Home string
 
 	// Env are extra NAME=VALUE entries of the CLI's environment, after the
-	// launcher's own. Only the names of allowedEnv are accepted: TMPDIR,
-	// CLAUDE_CODE_SUBPROCESS_ENV_SCRUB and SHIFT2EU_AUDIT_CANARY.
+	// launcher's own. Only the names of allowedEnv are accepted: TMPDIR and
+	// CLAUDE_CODE_SUBPROCESS_ENV_SCRUB.
 	Env []string
 
 	// SearchPath is the CLI's PATH. Empty is cliPath.
@@ -176,8 +176,9 @@ var efforts = []string{"low", "medium", "high", "xhigh", "max"}
 var permissionModes = []string{"default", "dontAsk"}
 
 // allowedEnv are the only variables a config's Env may set (ADR 0040,
-// amended 2026-11-23, issue #277 round F): the audit's TMPDIR, the switch
-// that scrubs the CLI's subprocesses' environment, and the audit's canary.
+// amended 2026-11-23, issue #277 round F): a TMPDIR, and the switch that
+// scrubs the CLI's subprocesses' environment. shift2eu's list also has its
+// security audit's canary, a variable of that project alone.
 // Every other name is refused, whatever it would do: an allow list, not a
 // deny list of the names someone thought of, so a variable that points the
 // CLI at another credential, endpoint, proxy or certificate, or makes it or
@@ -185,7 +186,6 @@ var permissionModes = []string{"default", "dontAsk"}
 var allowedEnv = []string{
 	"TMPDIR",
 	"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB",
-	"SHIFT2EU_AUDIT_CANARY",
 }
 
 // CLI asks a model through one run of the Claude Code CLI per Ask, `claude

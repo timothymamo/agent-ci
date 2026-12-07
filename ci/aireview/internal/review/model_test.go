@@ -9,7 +9,7 @@ package review_test
 import (
 	"testing"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // TestModelIsSonnet pins review.Model: the reviewer runs on Sonnet 5.5 since issue #779, while the in-unit reviewer

@@ -12,8 +12,8 @@
 // (the audit's state area) - removed after the run, the untrusted user prompt
 // on stdin, every setting source, MCP server (an empty --mcp-config) and slash
 // command off, and an explicit environment that inherits nothing of the
-// runner's, where a config may add only TMPDIR,
-// CLAUDE_CODE_SUBPROCESS_ENV_SCRUB and SHIFT2EU_AUDIT_CANARY (an allow list,
+// runner's, where a config may add only TMPDIR and
+// CLAUDE_CODE_SUBPROCESS_ENV_SCRUB (an allow list,
 // issue #277 round F): any other name is refused. A config of a shape the ADR does not
 // allow is refused, naming the field, before anything runs. Writing those
 // temporary files, checking that a directory it was given exists and starting

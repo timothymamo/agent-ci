@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // answerMarker376 is the text the unusable answers of issue #376 carry. It

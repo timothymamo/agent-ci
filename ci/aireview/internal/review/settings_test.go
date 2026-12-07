@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // anthropicAPIKeyVar is the variable the reviewer refuses: a set
@@ -38,7 +38,7 @@ func validEnv() map[string]string {
 	return map[string]string{
 		review.EnvRepository:     "owner/name",
 		review.EnvPullRequest:    "42",
-		review.EnvAppSlug:        "shift2eu-reviewer",
+		review.EnvAppSlug:        "example-reviewer",
 		review.EnvGitHubToken:    testToken,
 		review.EnvModelToken:     testModelToken,
 		review.EnvRequestChanges: "true",
@@ -61,7 +61,7 @@ func TestSettingsFromEnvReadsTheReviewersSettings(t *testing.T) {
 	want := review.Settings{
 		Repository:     "owner/name",
 		Number:         42,
-		BotLogin:       "shift2eu-reviewer[bot]",
+		BotLogin:       "example-reviewer[bot]",
 		GitHubToken:    testToken,
 		ModelToken:     testModelToken,
 		RequestChanges: true,
@@ -238,10 +238,10 @@ func TestSettingsFromEnvRefusesBadSettings(t *testing.T) {
 		{name: "a pull request that is not a number", mutate: set(review.EnvPullRequest, "seven"), wantVar: review.EnvPullRequest},
 		{name: "a pull request that is a decimal", mutate: set(review.EnvPullRequest, "4.2"), wantVar: review.EnvPullRequest},
 		{name: "no pull request", mutate: unset(review.EnvPullRequest), wantVar: review.EnvPullRequest},
-		{name: "a slug with an upper-case letter", mutate: set(review.EnvAppSlug, "Shift2EU-Reviewer"), wantVar: review.EnvAppSlug},
+		{name: "a slug with an upper-case letter", mutate: set(review.EnvAppSlug, "Example-Reviewer"), wantVar: review.EnvAppSlug},
 		{name: "a slug that starts with a dash", mutate: set(review.EnvAppSlug, "-reviewer"), wantVar: review.EnvAppSlug},
-		{name: "a slug with an underscore", mutate: set(review.EnvAppSlug, "shift2eu_reviewer"), wantVar: review.EnvAppSlug},
-		{name: "a slug with a space", mutate: set(review.EnvAppSlug, "shift2eu reviewer"), wantVar: review.EnvAppSlug},
+		{name: "a slug with an underscore", mutate: set(review.EnvAppSlug, "example_reviewer"), wantVar: review.EnvAppSlug},
+		{name: "a slug with a space", mutate: set(review.EnvAppSlug, "example reviewer"), wantVar: review.EnvAppSlug},
 		{name: "no slug", mutate: unset(review.EnvAppSlug), wantVar: review.EnvAppSlug},
 		{name: "no token", mutate: unset(review.EnvGitHubToken), wantVar: review.EnvGitHubToken},
 		{name: "an empty token", mutate: set(review.EnvGitHubToken, ""), wantVar: review.EnvGitHubToken},

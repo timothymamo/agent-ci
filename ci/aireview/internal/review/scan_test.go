@@ -2,9 +2,7 @@ package review_test
 
 import (
 	"fmt"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -14,7 +12,7 @@ import (
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // goldenAdds returns the file section git writes for a path the reviewer leaves
@@ -69,13 +67,9 @@ type leftOutCase struct {
 	wantFindings []review.ScanFinding
 }
 
-// namespaceMayFollowDelimitersPath is the shared case list of the two copies of
-// namespaceMayFollow (issue #630): the AI reviewer's, in this package, and the
-// fixture check's, in test/examples/fixtures_check_test.go, which cannot import
-// it. The file sits in the fixture check's testdata directory, where the other
-// parser of it, test/examples/fixtures_hostrule_test.go, reads it, and this one
-// reads it from this package's directory.
-const namespaceMayFollowDelimitersPath = "../../../../test/examples/testdata/namespace_may_follow_delimiters.txt"
+// namespaceMayFollowDelimitersPath is the case list of namespaceMayFollow: one
+// case per delimiter the rule accepts, in this package's testdata directory.
+const namespaceMayFollowDelimitersPath = "testdata/namespace_may_follow_delimiters.txt"
 
 // namespaceMarker is the resource type every record of the shared list holds:
 // the provider namespace sits directly after the delimiter the record's case
@@ -353,43 +347,6 @@ func TestScanLeftOutFindsRealDataInTheFilesLeftOut(t *testing.T) {
 			wantFiles: []review.LeftOutFile{{Path: golden, Added: 1}},
 		},
 		{
-			// PRD #584 milestone 1b: the PDF report's contact banner shows the
-			// project's own address, so the scan must not report the project's own
-			// domain as real data. The apex, the one service label the site uses
-			// (www) and the address are the project's own, so they are no finding.
-			name:      "the project's own domain at its apex, its www label and in its address is no finding",
-			diff:      goldenAdds(golden, `"hosts": "shift2eu.com www.shift2eu.com info@shift2eu.com"`),
-			wantFiles: []review.LeftOutFile{{Path: golden, Added: 1}},
-		},
-		{
-			// The project's own domain is no hiding place either:
-			// an allow-list entry that let any name below it through hid a host a
-			// customer chose, and an entry matched without its dot let a name that
-			// only ends in the domain through. Only the apex and www are the
-			// project's own; everything else is a finding.
-			name: "a host name below the project's own domain, or a name that only ends in it, is found",
-			diff: goldenAdds(golden,
-				`"x": "x.shift2eu.com"`,
-				`"deeper": "a.b.shift2eu.com"`,
-				`"lookalike": "evilshift2eu.com"`),
-			wantFiles: []review.LeftOutFile{{Path: golden, Added: 3}},
-			wantFindings: []review.ScanFinding{
-				{Path: golden, Line: 1, Kind: review.ScanHostname},
-				{Path: golden, Line: 2, Kind: review.ScanHostname},
-				{Path: golden, Line: 3, Kind: review.ScanHostname},
-			},
-		},
-		{
-			// RFC 2606's example domains stay the sanitised values CLAUDE.md
-			// rule 2 asks the fixtures for, whatever the name above them holds, so
-			// the project's domain below one is no finding: the example-domain
-			// rule of the scan answers before the project's own-name rule
-			// (ownHosts) does.
-			name:      "the project's domain below an example domain is no finding",
-			diff:      goldenAdds(golden, `"host": "shift2eu.com.example.net"`),
-			wantFiles: []review.LeftOutFile{{Path: golden, Added: 1}},
-		},
-		{
 			// RFC 2606's example domains are the sanitised values CLAUDE.md
 			// rule 2 asks the fixtures for, so they stay no finding at any depth
 			// (S1).
@@ -449,7 +406,7 @@ func TestScanLeftOutFindsRealDataInTheFilesLeftOut(t *testing.T) {
 			name: "a relative path, a repository URL and an import path are no key-like string",
 			diff: goldenAdds(golden,
 				`"note": "internal/adapter/report/markdown/testdata/Report1"`,
-				`"doc": "https://github.com/timothymamo/shift2eu/blob/main/docs/ADR0033x"`,
+				`"doc": "https://github.com/timothymamo/agent-ci/blob/main/docs/ADR0033x"`,
 				`"import": "golang.org/x/tools/gopls/internal/LongName12Here"`),
 			wantFiles: []review.LeftOutFile{{Path: golden, Added: 3}},
 		},
@@ -1048,116 +1005,4 @@ func TestTheScanFindingsAreCapped(t *testing.T) {
 	}
 
 	assertBodyWithinLimit(t, got.Body)
-}
-
-// TestTheScanFindsNothingInTheCommittedGoldens pins the scan against the data
-// this repository commits (issue #342): every golden file of a testdata
-// directory, with every line of it treated as
-// added, so the whole of every one of them is read. CLAUDE.md rule 2 keeps them
-// sanitised (123456789012, 192.0.2.0/24, example.com), so the scan is quiet on
-// them, and a value it reports is real data committed by mistake, which no model
-// reads.
-//
-// The files are read relative to this package's directory, which is four levels
-// below the repository root, and the rule for which of them is left out is the
-// reviewer's own (issue #324), restated here so the test names the files it
-// scans itself rather than trusting the code it checks.
-//
-// A failure here is a false positive of the scan or real data. A false positive
-// is fixed in the scan's rules (scanLine and the rules it reads), never with an
-// allow list of paths: a list of paths would have to grow with every fixture
-// this repository commits, and a file moved onto it would hide real data as the
-// scan went quiet about it (issue #365). Real data is removed from the fixture,
-// as CLAUDE.md rule 2 asks.
-func TestTheScanFindsNothingInTheCommittedGoldens(t *testing.T) {
-	t.Parallel()
-
-	root := filepath.Join("..", "..", "..", "..")
-
-	paths := committedLeftOutFiles(t, root)
-
-	if len(paths) < 2 {
-		t.Fatalf("found %d left-out files under %s (%v), want the repository's golden files: the test scans nothing", len(paths), root, paths)
-	}
-
-	for _, path := range paths {
-		content, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path)))
-		if err != nil {
-			t.Fatalf("read %s: %v", path, err)
-		}
-
-		lines := strings.Split(strings.TrimSuffix(string(content), "\n"), "\n")
-
-		leftOut := review.ScanLeftOut(goldenAdds(path, lines...))
-
-		if len(leftOut.Files) != 1 {
-			t.Fatalf("ScanLeftOut left %d sections out of the one-file diff of %s, want 1: the file is a left-out one", len(leftOut.Files), path)
-		}
-
-		for _, finding := range leftOut.Findings {
-			t.Errorf("%s line %d: the scan reports %q in a file this repository commits, and CLAUDE.md rule 2 keeps its fixtures sanitised (issue #342)",
-				path, finding.Line, finding.Kind)
-		}
-	}
-}
-
-// committedLeftOutFiles returns the paths, relative to root and with forward
-// slashes, of the files the reviewer leaves out of the diff it reads (issue
-// #324): every file ending .golden with a directory named exactly testdata
-// among its parents.
-func committedLeftOutFiles(t *testing.T, root string) []string {
-	t.Helper()
-
-	var paths []string
-
-	err := filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-
-		if entry.IsDir() {
-			// A nested worktree (this repository keeps them under .worktrees/,
-			// and the repository root holds one) has a .git entry of its own and
-			// its own copy of every golden file: walking into it would scan
-			// another branch's files and count them twice.
-			if entry.Name() == ".git" || entry.Name() == ".worktrees" {
-				return fs.SkipDir
-			}
-
-			if path != root {
-				if _, err := os.Lstat(filepath.Join(path, ".git")); err == nil {
-					return fs.SkipDir
-				}
-			}
-
-			return nil
-		}
-
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return err
-		}
-
-		rel = filepath.ToSlash(rel)
-
-		if strings.HasSuffix(rel, ".golden") && slices.Contains(parentsOf(rel), "testdata") {
-			paths = append(paths, rel)
-		}
-
-		return nil
-	})
-	if err != nil {
-		t.Fatalf("walk %s: %v", root, err)
-	}
-
-	slices.Sort(paths)
-
-	return paths
-}
-
-// parentsOf returns the parent elements of a slash-separated path.
-func parentsOf(path string) []string {
-	elements := strings.Split(path, "/")
-
-	return elements[:len(elements)-1]
 }

@@ -14,7 +14,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // seenRequest is what the test server saw of the one request a call made.

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/timothymamo/shift2eu/ci/internal/claudecode"
+	"github.com/timothymamo/agent-ci/ci/internal/claudecode"
 )
 
 // TestRunOutcomeZeroValueFailsClosed pins that a RunOutcome nobody decided is a

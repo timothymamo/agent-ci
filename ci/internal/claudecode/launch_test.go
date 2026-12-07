@@ -19,7 +19,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/timothymamo/shift2eu/ci/internal/claudecode"
+	"github.com/timothymamo/agent-ci/ci/internal/claudecode"
 )
 
 const (
@@ -321,14 +321,12 @@ func TestEnvIsTheAllowListAlone(t *testing.T) {
 				Env: []string{
 					"TMPDIR=/srv/audit/state/tmp",
 					"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1",
-					"SHIFT2EU_AUDIT_CANARY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 				},
 			},
 			home: auditHome,
 			want: allowList(
 				"TMPDIR=/srv/audit/state/tmp",
 				"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1",
-				"SHIFT2EU_AUDIT_CANARY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 			),
 		},
 	}
@@ -642,9 +640,8 @@ func TestAskRefusesTheNewFieldsAtTheirZeroShape(t *testing.T) {
 
 		// The config's environment is an allow list, not a deny list of the
 		// names someone thought of (issue #277, round F finding 1): a config
-		// may add TMPDIR, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB and
-		// SHIFT2EU_AUDIT_CANARY, the three ADR 0040's model-job amendment gives the
-		// audit, and no other name at all. The six below got past the deny
+		// may add TMPDIR and CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, and no other name
+		// at all (shift2eu's ADR 0040, less its audit's canary). The six below got past the deny
 		// list, and each changes what the CLI or its children run or trust.
 		{
 			name:  "an entry that makes every shell the CLI starts run a script",
@@ -678,8 +675,8 @@ func TestAskRefusesTheNewFieldsAtTheirZeroShape(t *testing.T) {
 		},
 		{
 			name:  "an entry of a name outside the allow list",
-			field: "SHIFT2EU_TEST_CANARY",
-			apply: func(c *claudecode.Config) { c.Env = []string{"SHIFT2EU_TEST_CANARY=an-invented-value"} },
+			field: "AGENT_CI_TEST_CANARY",
+			apply: func(c *claudecode.Config) { c.Env = []string{"AGENT_CI_TEST_CANARY=an-invented-value"} },
 		},
 	}
 

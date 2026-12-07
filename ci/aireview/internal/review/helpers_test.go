@@ -7,7 +7,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // The commits, logins and credentials the tests use: 40 hex characters, as
@@ -20,7 +20,7 @@ const (
 	testToken      = "test-token"
 	testModelToken = "test-oauth-token"
 	testAPIKey     = "test-anthropic-api-key"
-	testBotLogin   = "shift2eu-reviewer[bot]"
+	testBotLogin   = "example-reviewer[bot]"
 )
 
 // skipReason returns a pointer to reason, for a test case that expects the run

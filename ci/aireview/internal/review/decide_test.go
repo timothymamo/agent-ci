@@ -3,7 +3,7 @@ package review_test
 import (
 	"testing"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // TestFindingBlocking pins what blocks a merge (ADR 0033): a finding of

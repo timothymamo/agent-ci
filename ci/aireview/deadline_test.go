@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // aiReviewWorkflow is the workflow that runs this program, relative to this

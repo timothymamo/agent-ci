@@ -22,7 +22,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/timothymamo/shift2eu/ci/internal/claudecode"
+	"github.com/timothymamo/agent-ci/ci/internal/claudecode"
 )
 
 // streamedRun is what a fake CLI prints for --output-format stream-json: one
@@ -272,7 +272,6 @@ var launcherVariableNames = map[string]bool{
 	"DISABLE_ERROR_REPORTING":                  true,
 	"TMPDIR":                                   true,
 	"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB":         true,
-	"SHIFT2EU_AUDIT_CANARY":                    true,
 }
 
 // shellVariableNames are the names a POSIX shell sets for itself in the
@@ -300,7 +299,14 @@ func TestAskRunsTheConfiguredLaunch(t *testing.T) {
 
 	cli, rec := newFakeClaudeCLI(t, claudeFake{stdout: streamedDontAskRun})
 
-	work, home := t.TempDir(), t.TempDir()
+	// The shell the fake CLI is reports its working directory with symbolic
+	// links resolved, and macOS's temporary directory is behind one.
+	work, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatalf("resolve the working directory: %v", err)
+	}
+
+	home := t.TempDir()
 
 	var transcript bytes.Buffer
 
@@ -319,7 +325,6 @@ func TestAskRunsTheConfiguredLaunch(t *testing.T) {
 		Env: []string{
 			"TMPDIR=" + filepath.Join(home, "tmp"),
 			"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1",
-			"SHIFT2EU_AUDIT_CANARY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
 		},
 		SearchPath: "/usr/bin:/bin",
 		Transcript: &transcript,
@@ -358,7 +363,7 @@ func TestAskRunsTheConfiguredLaunch(t *testing.T) {
 		}
 	}
 
-	// Each entry the config gave is the one the CLI sees, so the audit's three
+	// Each entry the config gave is the one the CLI sees, so the two allowed
 	// names are accepted and the launcher's own are what they were (issue #277,
 	// round F finding 1).
 	for _, want := range []struct{ name, value string }{
@@ -366,7 +371,6 @@ func TestAskRunsTheConfiguredLaunch(t *testing.T) {
 		{"PATH", "/usr/bin:/bin"},
 		{"TMPDIR", filepath.Join(home, "tmp")},
 		{"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB", "1"},
-		{"SHIFT2EU_AUDIT_CANARY", "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"},
 	} {
 		if got := env[want.name]; got != want.value {
 			t.Errorf("the CLI's %s is not the value the launch fixes, want %q (set: %t): the config's entries are accepted and the launcher's own are what they were", want.name, want.value, got != "")

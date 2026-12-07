@@ -1,0 +1,28 @@
+# The bytes namespaceMayFollow accepts right before an Azure Resource Manager
+# provider namespace (issue #610): one case per delimiter, shared by the two
+# hand-written copies of the rule, so a copy that drops one fails a test of its
+# own (issue #630).
+#
+# The rule is in the AI reviewer's host scan (scan.go), and scan_test.go reads
+# this list. shift2eu, where both come from, has a second hand-written copy of
+# the rule in its fixture check, which reads the same list there. A delimiter
+# added to or dropped from the rule must be added to or dropped from this list.
+#
+# A record is a case name, ": " and the text the case runs. Every text holds a
+# resource type whose provider namespace sits directly after the delimiter of
+# its case (a real tab byte for the tab case, an empty text before it for the
+# start of the text), so the namespace reads as a host name the moment a copy
+# stops accepting that delimiter. A blank line and a line starting with "#" are
+# no record.
+the start of the text: Microsoft.App/containerApps is the type
+a double quote: "type": "Microsoft.App/containerApps"
+an apostrophe: the type is 'Microsoft.App/containerApps' in the guide
+a backtick: the type is `Microsoft.App/containerApps` in the guide
+a space: the API returns Microsoft.App/containerApps for the app
+a tab: the type is	Microsoft.App/containerApps in the export
+an equals sign: type=Microsoft.App/containerApps
+a vertical bar: |Microsoft.App/containerApps|
+an opening parenthesis: list(Microsoft.App/containerApps)
+an opening bracket: [Microsoft.App/containerApps]
+a comma: resources: [app-a,Microsoft.App/containerApps]
+a slash: /providers/Microsoft.App/containerApps

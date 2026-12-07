@@ -3,7 +3,7 @@ package review
 import (
 	"errors"
 
-	"github.com/timothymamo/shift2eu/ci/internal/claudecode"
+	"github.com/timothymamo/agent-ci/ci/internal/claudecode"
 )
 
 // Model is the Anthropic model every review asks, named to the Claude Code CLI

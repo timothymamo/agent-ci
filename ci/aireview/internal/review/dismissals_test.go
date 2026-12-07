@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // TestDismissalsForDismissesTheReviewersOwnChangeRequestsOnly pins ADR 0033's
@@ -64,7 +64,7 @@ func TestDismissalsForDismissesTheReviewersOwnChangeRequestsOnly(t *testing.T) {
 		},
 		{
 			name:     "a login that differs in case is another login",
-			reviews:  []review.PostedReview{{ID: 41, Login: "Shift2EU-Reviewer[bot]", State: "CHANGES_REQUESTED"}},
+			reviews:  []review.PostedReview{{ID: 41, Login: "Example-Reviewer[bot]", State: "CHANGES_REQUESTED"}},
 			botLogin: testBotLogin,
 			findings: nil,
 			want:     nil,

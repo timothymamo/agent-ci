@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 
-	"github.com/timothymamo/shift2eu/ci/internal/claudecode"
+	"github.com/timothymamo/agent-ci/ci/internal/claudecode"
 )
 
 // missingCLI is an absolute path no CLI lives at: a run that got as far as

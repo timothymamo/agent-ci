@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/timothymamo/shift2eu/ci/aireview/internal/review"
+	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
 // TestReportSkippedPrintsTheWarningAndAppendsTheSummary pins what the entry

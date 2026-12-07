@@ -422,24 +422,13 @@ var providerDomains = []string{
 	"github.com", "githubusercontent.com", "ghcr.io", "go.dev", "golang.org",
 }
 
-// ownHosts are the project's own names, matched exactly: its site's apex and
-// www, which the contact address every PDF report's banner shows
-// (info@shift2eu.com) also ends in (PRD #584 milestone 1b). The project serves
-// no other name, so unlike a provider's domain no label below it is allowed:
-// x.shift2eu.com is no endpoint of a service but a name someone chose, and
-// a finding.
-var ownHosts = []string{"shift2eu.com", "www.shift2eu.com"}
-
-// isAllowedHost reports whether host, lower-case, is an example domain's name,
-// one of the project's own names or a provider's own endpoint (scanLine).
+// isAllowedHost reports whether host, lower-case, is an example domain's name
+// or a provider's own endpoint (scanLine). No name of the reviewed project is
+// allowed: the reviewer serves any project, and knows none of their names.
 func isAllowedHost(host string) bool {
 	if slices.ContainsFunc(exampleDomains, func(domain string) bool {
 		return host == domain || strings.HasSuffix(host, "."+domain)
 	}) {
-		return true
-	}
-
-	if slices.Contains(ownHosts, host) {
 		return true
 	}
 
@@ -545,13 +534,11 @@ func isAzureNamespace(name string) bool {
 // mistyped authority, \\Microsoft.corp/share) and "@" (a URL's userinfo,
 // https://svc-user@microsoft.corp/share).
 //
-// The fixture check holds a second, hand-written copy
-// (test/examples/fixtures_check_test.go), since it cannot import this
-// library: the two must accept the same delimiters, the fixture copy also
-// "\n" (issue #630). The shared case list
-// test/examples/testdata/namespace_may_follow_delimiters.txt guards both: a
-// delimiter added to or dropped from one copy must be added to or dropped
-// from that list and the other copy too.
+// The case list testdata/namespace_may_follow_delimiters.txt holds one case
+// per delimiter: a delimiter added to or dropped from the rule must be added
+// to or dropped from that list too. shift2eu, where this rule comes from,
+// keeps a second, hand-written copy of it in its fixture check, guarded by
+// the same list (its issue #630).
 func namespaceMayFollow(before string) bool {
 	if before == "" {
 		return true

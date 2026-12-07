@@ -21,6 +21,8 @@
 // the job summary ($GITHUB_STEP_SUMMARY, when set) and exits 0. A job summary
 // it cannot write is one more warning, never a failure.
 //
-// It is no part of the product: a main package, which nothing can import, built
-// by no release (.goreleaser.yaml and the Dockerfile build cmd/ only).
+// The program comes from shift2eu (github.com/timothymamo/shift2eu, commit
+// b0e66e5), where it reviewed that one repository. The PRD, ADR and issue
+// numbers in this module's comments are shift2eu's, and "CLAUDE.md rule N" is
+// a rule of shift2eu's CLAUDE.md.
 package main

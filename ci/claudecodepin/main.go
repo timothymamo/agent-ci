@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/timothymamo/shift2eu/ci/claudecodepin/internal/pincheck"
+	"github.com/timothymamo/agent-ci/ci/claudecodepin/internal/pincheck"
 )
 
 const (
