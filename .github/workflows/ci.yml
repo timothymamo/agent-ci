@@ -1,6 +1,6 @@
 name: CI
 
-# agent-ci's own checks: the Go tests with the race detector, golangci-lint, govulncheck, shellcheck,
+# agent-ci's own checks: the Go tests with the race detector, the reviewer's offline build, golangci-lint, govulncheck, shellcheck,
 # actionlint and the workflow checks of tests/check-workflows.sh. pull_request, never
 # pull_request_target: every job runs the pull request's own code with a read-only GITHUB_TOKEN, no secret
 # and no environment.
@@ -42,13 +42,30 @@ jobs:
         env:
           GOFLAGS: -mod=readonly
         run: go test -race ./...
-      # What ai-review.yml runs in a project: the reviewer builds with no module download and no other
-      # Go than the one installed.
+
+  # What ai-review.yml runs in a project: the reviewer builds with no module download and no other Go than
+  # the one installed. A job of its own with an empty module cache, so nothing an earlier step downloaded
+  # can make the build pass.
+  build-offline:
+    name: Build the reviewer offline
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
       - name: Build the reviewer as the reusable workflow does
         env:
           GOFLAGS: -mod=readonly
           GOPROXY: "off"
           GOTOOLCHAIN: local
+          GOMODCACHE: ${{ runner.temp }}/empty-modcache
         run: go build -trimpath -o "${RUNNER_TEMP}/aireview" ./ci/aireview
 
   lint:
