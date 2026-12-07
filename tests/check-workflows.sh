@@ -16,6 +16,28 @@ workflows=.github/workflows
 review="${workflows}/ai-review.yml"
 pin="${workflows}/claude-code-pin.yml"
 
+# holds <file> <text>: the file holds the text on a line that is no comment, so a comment that quotes a
+# safeguard cannot stand in for it.
+holds() {
+	grep -vE '^[[:space:]]*#' "$1" | grep -qF -- "$2"
+}
+
+# triggers <file>: the events under the file's top-level on:, one per line.
+triggers() {
+	awk '
+		/^on:[[:space:]]*$/ { inon = 1; next }
+		inon && /^[^[:space:]#]/ { inon = 0 }
+		inon && /^  [A-Za-z_]+:/ { sub(/^  /, ""); sub(/:.*$/, ""); print }
+	' "$1"
+}
+
+# Every check below reads *.yml, so a workflow of another extension would go unread.
+for file in "${workflows}"/*.yaml; do
+	if [ -e "${file}" ]; then
+		fail "${file}: workflows are named *.yml"
+	fi
+done
+
 for file in "${workflows}"/*.yml; do
 	# Every uses: names a 40-digit commit SHA followed by "# v<version>".
 	bad="$(grep -nE '^[[:space:]]*(-[[:space:]]+)?uses:' "${file}" |
@@ -35,12 +57,9 @@ for file in "${workflows}"/*.yml; do
 	fi
 done
 
-# ai-review.yml is called, never triggered directly.
-if ! grep -qE '^  workflow_call:$' "${review}"; then
-	fail "${review}: not on: workflow_call"
-fi
-if grep -qE '^  (pull_request|pull_request_target|push|schedule|workflow_dispatch|issue_comment):' "${review}"; then
-	fail "${review}: has a trigger besides workflow_call"
+# ai-review.yml is called, never triggered directly: workflow_call is its one event.
+if [ "$(triggers "${review}")" != workflow_call ]; then
+	fail "${review}: its triggers are not workflow_call alone: $(triggers "${review}" | tr '\n' ' ')"
 fi
 
 # The job's guards: the event, drafts, forks, the base branch, the environment, one review at a time.
@@ -53,7 +72,7 @@ for want in \
 	'      cancel-in-progress: true' \
 	'      contents: read' \
 	'      pull-requests: read'; do
-	if ! grep -qF -- "${want}" "${review}"; then
+	if ! holds "${review}" "${want}"; then
 		fail "${review}: does not hold \"${want}\""
 	fi
 done
@@ -83,7 +102,7 @@ for want in \
 	'            ! [[ "${CALLED_SHA}" =~ ^[0-9a-f]{40}$ ]]; then' \
 	'          path: agent-ci' \
 	'          path: project'; do
-	if ! grep -qF -- "${want}" "${review}"; then
+	if ! holds "${review}" "${want}"; then
 		fail "${review}: does not hold \"${want}\""
 	fi
 done
@@ -107,7 +126,7 @@ for want in \
 	'          cache: false' \
 	'          GOPROXY: "off"' \
 	'          GOTOOLCHAIN: local'; do
-	if ! grep -qF -- "${want}" "${review}"; then
+	if ! holds "${review}" "${want}"; then
 		fail "${review}: does not hold \"${want}\""
 	fi
 done
@@ -128,15 +147,14 @@ if [ -n "${spliced}" ]; then
 	fail "an expression is spliced into a run: script: ${spliced}"
 fi
 
-# The pin check runs the pull request's own code, so it holds no secret and no environment.
+# The pin check runs the pull request's own code, so it holds no secret and no environment, and its
+# events are exactly these four.
 if grep -qE '^[^#]*(secrets\.|environment:|pull_request_target)' "${pin}"; then
 	fail "${pin}: reads a secret, names an environment or runs on pull_request_target"
 fi
-for want in '  pull_request:' '  schedule:' '  workflow_dispatch:'; do
-	if ! grep -qF -- "${want}" "${pin}"; then
-		fail "${pin}: does not hold \"${want}\""
-	fi
-done
+if [ "$(triggers "${pin}" | sort | tr '\n' ' ')" != 'pull_request push schedule workflow_dispatch ' ]; then
+	fail "${pin}: its triggers are not push, pull_request, schedule and workflow_dispatch: $(triggers "${pin}" | tr '\n' ' ')"
+fi
 
 if [ "${failed}" -ne 0 ]; then
 	exit 1

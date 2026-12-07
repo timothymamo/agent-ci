@@ -1,8 +1,8 @@
 name: CI
 
-# agent-ci's own checks: the Go tests with the race detector, the reviewer's offline build, golangci-lint, govulncheck, shellcheck,
-# actionlint and the workflow checks of tests/check-workflows.sh. pull_request, never
-# pull_request_target: every job runs the pull request's own code with a read-only GITHUB_TOKEN, no secret
+# agent-ci's own checks: the Go tests with the race detector, the reviewer's offline build, golangci-lint,
+# govulncheck, shellcheck, actionlint and the workflow checks of tests/check-workflows.sh. pull_request,
+# never pull_request_target: every job runs the pull request's own code with a read-only GITHUB_TOKEN, no secret
 # and no environment.
 on:
   push:
