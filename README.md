@@ -129,6 +129,8 @@ The reviewer reads its instructions from the project's base branch and fails wit
 
 ### 5. Repository settings
 
+- The workflow needs github.com. It finds its own commit through `job.workflow_repository` and
+  `job.workflow_sha`, which GitHub Enterprise Server does not have; there the job's first step fails.
 - agent-ci is public, so a public or private project can call it. A private project needs a GitHub plan
   that has environments (with their secrets and branch rule) for private repositories; public
   repositories have them on every plan.
