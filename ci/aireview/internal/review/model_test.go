@@ -1,25 +1,42 @@
-// Pins the model the AI reviewer asks for (issue #779): the maintainer moved the repository's GitHub reviewer from
-// Claude Opus 5.5 to Claude Sonnet 5.5, one more model choice among the agents'. The launcher passes this value with
-// --model, so the constant is the whole choice, and the test names the ID rather than reading it back: a change of the
-// vendor's default must not pass for the reviewer's model unnoticed.
-//
-// The scheduled audit has a model of its own (ci/internal/audit) and is unchanged, so nothing here pins it.
+// Pins the model the AI reviewer asks when its caller names none: Claude Sonnet 5.5, shift2eu's choice (its issue
+// #779). The launcher passes the model with --model, and the test names the ID rather than reading it back: a change
+// of the vendor's default must not pass for the reviewer's default unnoticed.
 package review_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
 
-// TestModelIsSonnet pins review.Model: the reviewer runs on Sonnet 5.5 since issue #779, while the in-unit reviewer
-// and the tester run pi on DeepSeek and the auditor stays on Claude Opus.
-func TestModelIsSonnet(t *testing.T) {
+// TestDefaultModelIsSonnet pins review.DefaultModel.
+func TestDefaultModelIsSonnet(t *testing.T) {
 	t.Parallel()
 
 	const want = "claude-sonnet-5-5"
 
-	if review.Model != want {
-		t.Errorf("review.Model is %q, want %q: the AI reviewer's model is a decision of the maintainer's, and the launcher passes this value with --model (ADR 0033, issue #779)", review.Model, want)
+	if review.DefaultModel != want {
+		t.Errorf("review.DefaultModel is %q, want %q: the reviewer's default model is a decision of the maintainer's", review.DefaultModel, want)
+	}
+}
+
+// TestClaudeCLIAsksTheModelItWasGiven pins that the model NewClaudeCLI is
+// given is the one the CLI is told with --model: the reusable workflow's model
+// input reaches the CLI, and not DefaultModel in its place.
+func TestClaudeCLIAsksTheModelItWasGiven(t *testing.T) {
+	t.Parallel()
+
+	const model = "claude-opus-5-5"
+
+	cli, rec := newFakeClaudeCLI(t, claudeFake{stdout: cliSuccess})
+
+	if _, err := review.NewClaudeCLI(cli, fakeOAuthToken, model, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"}); err != nil {
+		t.Fatalf("Ask: %v", err)
+	}
+
+	value, ok := valueAfter(rec.args(t), "--model")
+	if !ok || value != model {
+		t.Errorf("--model is followed by %q (present: %t), want %q", value, ok, model)
 	}
 }

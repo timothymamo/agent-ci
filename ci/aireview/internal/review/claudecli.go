@@ -16,13 +16,14 @@ type ClaudeCLI struct {
 }
 
 // NewClaudeCLI returns an asker that runs the Claude Code CLI at path, an
-// absolute path, with the subscription's OAuth token, asks Model with no tools
-// at all, and kills the CLI after timeout.
-func NewClaudeCLI(path, token string, timeout time.Duration) *ClaudeCLI {
+// absolute path, with the subscription's OAuth token, asks model (a name
+// SettingsFromEnv accepted) with no tools at all, and kills the CLI after
+// timeout.
+func NewClaudeCLI(path, token, model string, timeout time.Duration) *ClaudeCLI {
 	return &ClaudeCLI{cli: claudecode.New(claudecode.Config{
 		Path:    path,
 		Token:   token,
-		Model:   Model,
+		Model:   model,
 		Timeout: timeout,
 		// No Tools: the reviewer runs the CLI with --tools "" (ADR 0033).
 	})}
@@ -31,7 +32,7 @@ func NewClaudeCLI(path, token string, timeout time.Duration) *ClaudeCLI {
 // Ask runs the CLI once and returns its result text, as claudecode.CLI.Ask
 // does:
 //
-//	claude -p --model Model --output-format json --safe-mode --tools ""
+//	claude -p --model <model> --output-format json --safe-mode --tools ""
 //	  --setting-sources "" --strict-mcp-config --mcp-config '{"mcpServers":{}}'
 //	  --disable-slash-commands --no-session-persistence --system-prompt-file <file>
 //

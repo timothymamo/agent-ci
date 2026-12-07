@@ -1798,7 +1798,7 @@ func TestRunReviewsASplitDiffThroughTheCLI(t *testing.T) {
 
 			gh := &fakeGitHub{pr: pr, diff: tc.diff, files: tc.files}
 
-			result, err := review.Run(t.Context(), gh, review.NewClaudeCLI(cli, testModelToken, time.Minute), review.Config{
+			result, err := review.Run(t.Context(), gh, review.NewClaudeCLI(cli, testModelToken, review.DefaultModel, time.Minute), review.Config{
 				Number:       pr.Number,
 				BotLogin:     testBotLogin,
 				Instructions: splitInstructions,

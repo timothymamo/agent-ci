@@ -16,6 +16,9 @@ const (
 	EnvGitHubToken    = "AI_REVIEWER_TOKEN"
 	EnvModelToken     = "CLAUDE_CODE_OAUTH_TOKEN" //nolint:gosec // the variable's name, not a credential
 	EnvRequestChanges = "AI_REVIEW_REQUEST_CHANGES"
+	// EnvModel is the model the caller chose, the reusable workflow's model
+	// input; unset or empty is DefaultModel.
+	EnvModel = "AI_REVIEW_MODEL"
 	// EnvStepSummary is the file GitHub Actions appends a job's summary to,
 	// which the runner sets on every step: the skipped outcome adds one line to
 	// it (issue #367).
@@ -38,6 +41,7 @@ type Settings struct {
 	BotLogin       string
 	GitHubToken    string
 	ModelToken     string
+	Model          string
 	RequestChanges bool
 	StepSummary    string
 }
@@ -50,9 +54,12 @@ type Settings struct {
 // neither "." nor ".."); EnvPullRequest is not a decimal integer above 0;
 // EnvAppSlug is not a GitHub App slug (lower-case letters, digits and '-',
 // starting with a letter or digit); EnvGitHubToken or EnvModelToken is unset
-// or empty; ANTHROPIC_API_KEY is set to anything but ""; or EnvRequestChanges
+// or empty; ANTHROPIC_API_KEY is set to anything but ""; EnvModel is set to
+// something that is not a model name (1 to 64 ASCII letters, digits, '.' and
+// '-', the launcher's own rule); or EnvRequestChanges
 // is set to anything but "", "false" or "true"; or EnvStepSummary is set to a
 // value that is not an absolute path. BotLogin is the slug followed by "[bot]";
+// Model is DefaultModel when EnvModel is unset or empty;
 // RequestChanges is true for "true" alone; StepSummary is "" when EnvStepSummary
 // is unset or empty, since a run outside GitHub Actions has no job summary.
 func SettingsFromEnv(lookup func(string) (string, bool)) (Settings, error) {
@@ -90,6 +97,14 @@ func SettingsFromEnv(lookup func(string) (string, bool)) (Settings, error) {
 	if lookupValue(lookup, envAnthropicAPIKey) != "" {
 		return Settings{}, fmt.Errorf("%w: %s is set; the reviewer runs on the Claude subscription's %s alone, and Claude Code would bill the API instead",
 			ErrSettings, envAnthropicAPIKey, EnvModelToken)
+	}
+
+	if s.Model = lookupValue(lookup, EnvModel); s.Model == "" {
+		s.Model = DefaultModel
+	}
+
+	if !validModelName(s.Model) {
+		return Settings{}, fmt.Errorf("%w: %s is not a model name (letters, digits, '.' and '-', at most 64)", ErrSettings, EnvModel)
 	}
 
 	switch lookupValue(lookup, EnvRequestChanges) {
@@ -170,6 +185,24 @@ func validSlug(s string) bool {
 
 	for _, r := range s {
 		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-' {
+			return false
+		}
+	}
+
+	return true
+}
+
+// validModelName reports whether s reads as a model name: 1 to 64 bytes of
+// ASCII letters, digits, '.' and '-'. It is the launcher's rule
+// (ci/internal/claudecode), checked here so a bad name fails the run before
+// anything is read from GitHub.
+func validModelName(s string) bool {
+	if s == "" || len(s) > 64 {
+		return false
+	}
+
+	for _, r := range s {
+		if !isASCIILetterOrDigit(r) && r != '.' && r != '-' {
 			return false
 		}
 	}

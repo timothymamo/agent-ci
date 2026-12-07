@@ -1129,7 +1129,7 @@ func TestRunKeepsTheCLIErrorResultsOutOfTheError(t *testing.T) {
 
 	var log bytes.Buffer
 
-	result, err := review.Run(t.Context(), gh, review.NewClaudeCLI(cli, testModelToken, time.Minute), review.Config{
+	result, err := review.Run(t.Context(), gh, review.NewClaudeCLI(cli, testModelToken, review.DefaultModel, time.Minute), review.Config{
 		Number:   pr.Number,
 		BotLogin: testBotLogin,
 		Notices:  &log,

@@ -67,7 +67,7 @@ func run() int {
 	}
 
 	gh := review.NewGitHub(gitHubAPI, settings.Repository, settings.GitHubToken, review.NewHTTPClient(gitHubTimeout))
-	model := review.NewClaudeCLI(claudePath, settings.ModelToken, modelTimeout)
+	model := review.NewClaudeCLI(claudePath, settings.ModelToken, settings.Model, modelTimeout)
 
 	result, err := review.Run(ctx, gh, model, review.Config{
 		Number:         settings.Number,

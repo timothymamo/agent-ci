@@ -1,10 +1,11 @@
 // Command aireview is the AI reviewer's entry point (PRD #161 milestone 4, ADR
-// 0033), run by the ai-review workflow from main's checkout as
+// 0033), run by the reusable ai-review workflow, in the checkout of the
+// reviewed project's base branch, as
 //
 //	aireview <absolute path of the claude CLI>
 //
 // It reads its settings from the environment (review.SettingsFromEnv, through
-// os.LookupEnv alone), reads main's CLAUDE.md and review skills from the
+// os.LookupEnv alone), reads the project's CLAUDE.md and review skills from the
 // working directory, wires the GitHub client to its production base URL, a
 // constant never read from the environment, and the model to a run of the
 // Claude Code CLI at the path it is given, which the workflow installed at a

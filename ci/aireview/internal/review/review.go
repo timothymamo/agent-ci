@@ -6,9 +6,10 @@ import (
 	"github.com/timothymamo/agent-ci/ci/internal/claudecode"
 )
 
-// Model is the Anthropic model every review asks, named to the Claude Code CLI
-// with --model (ADR 0033): Claude Sonnet 5.5 since issue #779 (ADR 0054).
-const Model = "claude-sonnet-5-5"
+// DefaultModel is the Anthropic model a review asks when the caller names
+// none (EnvModel), named to the Claude Code CLI with --model (ADR 0033):
+// Claude Sonnet 5.5 since shift2eu's issue #779 (ADR 0054).
+const DefaultModel = "claude-sonnet-5-5"
 
 // MaxDiffBytes is the largest unified diff, in bytes, the reviewer sends to the
 // model (ADR 0033): the pull request's diff once FilterDiff has left the

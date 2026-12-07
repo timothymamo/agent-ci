@@ -185,7 +185,7 @@ func TestClaudeCLIAskPresentsThePromptAsTheCLIReadsIt(t *testing.T) {
 
 	// The pin that the CLI asker is what Run takes (Asker), and not a type of
 	// its own beside it.
-	var asker review.Asker = review.NewClaudeCLI(cli, fakeOAuthToken, 30*time.Second)
+	var asker review.Asker = review.NewClaudeCLI(cli, fakeOAuthToken, review.DefaultModel, 30*time.Second)
 
 	got, err := asker.Ask(t.Context(), prompt)
 	if err != nil {
@@ -207,11 +207,11 @@ func TestClaudeCLIAskPresentsThePromptAsTheCLIReadsIt(t *testing.T) {
 
 		value, ok := valueAfter(args, "--model")
 		if !ok {
-			t.Fatalf("the CLI's arguments %q hold no --model, so it asks its own default model rather than %q", args, review.Model)
+			t.Fatalf("the CLI's arguments %q hold no --model, so it asks its own default model rather than %q", args, review.DefaultModel)
 		}
 
-		if value != review.Model {
-			t.Errorf("--model is followed by %q, want %q", value, review.Model)
+		if value != review.DefaultModel {
+			t.Errorf("--model is followed by %q, want %q", value, review.DefaultModel)
 		}
 	})
 
@@ -219,7 +219,7 @@ func TestClaudeCLIAskPresentsThePromptAsTheCLIReadsIt(t *testing.T) {
 		t.Parallel()
 
 		values := map[string]string{
-			"--model":           review.Model,
+			"--model":           review.DefaultModel,
 			"--output-format":   "json",
 			"--tools":           "",
 			"--setting-sources": "",
@@ -360,7 +360,7 @@ func TestClaudeCLIAskGivesTheCLIAnExplicitEnvironment(t *testing.T) {
 
 	cli, rec := newFakeClaudeCLI(t, claudeFake{stdout: cliSuccess})
 
-	if _, err := review.NewClaudeCLI(cli, fakeOAuthToken, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"}); err != nil {
+	if _, err := review.NewClaudeCLI(cli, fakeOAuthToken, review.DefaultModel, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"}); err != nil {
 		t.Fatalf("Ask: %v; the fake CLI's stderr: %s", err, rec.read(t, "canned-stderr"))
 	}
 
@@ -513,7 +513,7 @@ func TestClaudeCLIAskFailsTheRun(t *testing.T) {
 
 			start := time.Now()
 
-			text, err := review.NewClaudeCLI(cli, fakeOAuthToken, timeout).Ask(ctx, review.Prompt{System: "s", User: "u"})
+			text, err := review.NewClaudeCLI(cli, fakeOAuthToken, review.DefaultModel, timeout).Ask(ctx, review.Prompt{System: "s", User: "u"})
 
 			elapsed := time.Since(start)
 
@@ -602,7 +602,7 @@ func TestClaudeCLIAskNamesAnErrorResultByClassAndSubtype(t *testing.T) {
 
 			cli, _ := newFakeClaudeCLI(t, tc.behaviour)
 
-			text, err := review.NewClaudeCLI(cli, fakeOAuthToken, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"})
+			text, err := review.NewClaudeCLI(cli, fakeOAuthToken, review.DefaultModel, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"})
 			if !errors.Is(err, review.ErrModel) {
 				t.Fatalf("Ask = %q, %v; want an error wrapping ErrModel: the CLI did not answer, so the run fails (ADR 0033)", text, err)
 			}
@@ -638,7 +638,7 @@ func TestClaudeCLIAskKeepsTheTokenOutOfTheError(t *testing.T) {
 		exit:   1,
 	})
 
-	_, err := review.NewClaudeCLI(cli, fakeOAuthToken, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"})
+	_, err := review.NewClaudeCLI(cli, fakeOAuthToken, review.DefaultModel, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"})
 	if !errors.Is(err, review.ErrModel) {
 		t.Fatalf("Ask = %v, want an error wrapping ErrModel", err)
 	}
@@ -660,7 +660,7 @@ func TestClaudeCLIAskCapsTheCLIErrorText(t *testing.T) {
 		exit:   1,
 	})
 
-	_, err := review.NewClaudeCLI(cli, fakeOAuthToken, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"})
+	_, err := review.NewClaudeCLI(cli, fakeOAuthToken, review.DefaultModel, 30*time.Second).Ask(t.Context(), review.Prompt{System: "s", User: "u"})
 	if !errors.Is(err, review.ErrModel) {
 		t.Fatalf("Ask = %v, want an error wrapping ErrModel", err)
 	}
@@ -746,7 +746,7 @@ func TestClaudeCLIAskReportsACancellationAfterTheCLIStarted(t *testing.T) {
 	done := make(chan askResult, 1)
 
 	go func() {
-		text, err := review.NewClaudeCLI(cli, fakeOAuthToken, 30*time.Second).Ask(ctx, review.Prompt{System: "s", User: "u"})
+		text, err := review.NewClaudeCLI(cli, fakeOAuthToken, review.DefaultModel, 30*time.Second).Ask(ctx, review.Prompt{System: "s", User: "u"})
 		done <- askResult{text: text, err: err}
 	}()
 
@@ -848,7 +848,7 @@ func TestClaudeCLIAskReportsTheRunDeadlineAfterTheCLIStarted(t *testing.T) {
 	done := make(chan askResult, 1)
 
 	go func() {
-		text, err := review.NewClaudeCLI(cli, fakeOAuthToken, 30*time.Second).Ask(ctx, review.Prompt{System: "s", User: "u"})
+		text, err := review.NewClaudeCLI(cli, fakeOAuthToken, review.DefaultModel, 30*time.Second).Ask(ctx, review.Prompt{System: "s", User: "u"})
 		done <- askResult{text: text, err: err}
 	}()
 

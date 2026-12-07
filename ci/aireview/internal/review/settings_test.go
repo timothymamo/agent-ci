@@ -64,6 +64,7 @@ func TestSettingsFromEnvReadsTheReviewersSettings(t *testing.T) {
 		BotLogin:       "example-reviewer[bot]",
 		GitHubToken:    testToken,
 		ModelToken:     testModelToken,
+		Model:          review.DefaultModel,
 		RequestChanges: true,
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
@@ -206,6 +207,45 @@ func TestSettingsFromEnvReadsTheStepSummary(t *testing.T) {
 	}
 }
 
+// TestSettingsFromEnvReadsTheModel pins the model input of the reusable
+// workflow: AI_REVIEW_MODEL names the model, and unset or empty is
+// DefaultModel, so a caller that names none gets the reviewer's own choice.
+func TestSettingsFromEnvReadsTheModel(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name  string
+		value string
+		unset bool
+		want  string
+	}{
+		{name: "a model the caller names", value: "claude-opus-5-5", want: "claude-opus-5-5"},
+		{name: "a dated model name", value: "claude-haiku-5.5-20261001", want: "claude-haiku-5.5-20261001"},
+		{name: "empty", value: "", want: review.DefaultModel},
+		{name: "unset", unset: true, want: review.DefaultModel},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := validEnv()
+			if !tc.unset {
+				env[review.EnvModel] = tc.value
+			}
+
+			got, err := review.SettingsFromEnv(settingsLookup(env))
+			if err != nil {
+				t.Fatalf("SettingsFromEnv: %v", err)
+			}
+
+			if got.Model != tc.want {
+				t.Errorf("Model = %q for %q, want %q", got.Model, tc.value, tc.want)
+			}
+		})
+	}
+}
+
 // TestSettingsFromEnvRefusesBadSettings pins what fails a run before anything is
 // read or posted, and that the failure names the variable without printing a
 // credential: a repository that is not owner/name, a pull request number that is
@@ -248,6 +288,10 @@ func TestSettingsFromEnvRefusesBadSettings(t *testing.T) {
 		{name: "no model token", mutate: unset(review.EnvModelToken), wantVar: review.EnvModelToken},
 		{name: "an empty model token", mutate: set(review.EnvModelToken, ""), wantVar: review.EnvModelToken},
 		{name: "an Anthropic API key is set", mutate: set(anthropicAPIKeyVar, testAPIKey), wantVar: anthropicAPIKeyVar},
+		{name: "a model with a space", mutate: set(review.EnvModel, "claude opus"), wantVar: review.EnvModel},
+		{name: "a model that reads as a flag's value", mutate: set(review.EnvModel, "claude;--tools=Bash"), wantVar: review.EnvModel},
+		{name: "a model with an underscore", mutate: set(review.EnvModel, "claude_opus"), wantVar: review.EnvModel},
+		{name: "a model of 65 bytes", mutate: set(review.EnvModel, strings.Repeat("a", 65)), wantVar: review.EnvModel},
 		{name: "a switch value of yes", mutate: set(review.EnvRequestChanges, "yes"), wantVar: review.EnvRequestChanges},
 		{name: "a switch value of TRUE", mutate: set(review.EnvRequestChanges, "TRUE"), wantVar: review.EnvRequestChanges},
 	}
@@ -289,6 +333,7 @@ func TestSettingsStringPrintsNoCredential(t *testing.T) {
 		BotLogin:       testBotLogin,
 		GitHubToken:    testToken,
 		ModelToken:     testModelToken,
+		Model:          review.DefaultModel,
 		RequestChanges: true,
 	}
 

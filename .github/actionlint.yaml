@@ -1,0 +1,9 @@
+# actionlint 1.7.12 does not know the job context's workflow identity properties yet
+# (job.workflow_repository, job.workflow_sha), which GitHub documents for reusable workflows and which
+# ai-review.yml uses to check out agent-ci at the called commit. Drop these two lines once actionlint
+# knows them.
+paths:
+  .github/workflows/ai-review.yml:
+    ignore:
+      - 'property "workflow_repository" is not defined in object type'
+      - 'property "workflow_sha" is not defined in object type'
