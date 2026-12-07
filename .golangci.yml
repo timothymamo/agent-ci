@@ -1,6 +1,9 @@
 # golangci-lint's standard linters (errcheck, govet, ineffassign, staticcheck, unused), gofmt, and one
 # rule of this repository's own: the programs import the standard library and this module only, so the
 # reviewer builds in a project's review without downloading anything. Tests may also use go-cmp.
+#
+# The exclusions are shift2eu's, which this code was written under: errcheck does not report an
+# unchecked Close, Flush, print or Fprint (std-error-handling), and no file is skipped as generated.
 version: "2"
 
 linters:
@@ -25,6 +28,13 @@ linters:
             - $gostd
             - github.com/timothymamo/agent-ci
             - github.com/google/go-cmp
+  exclusions:
+    # Every file is linted, also one golangci-lint would take for generated code: a comment that
+    # says "do not edit" must not drop a file's issues, depguard's included. The repository has no
+    # generated code.
+    generated: disable
+    presets:
+      - std-error-handling
 
 formatters:
   enable:
