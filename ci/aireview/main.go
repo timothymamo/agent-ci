@@ -98,17 +98,17 @@ func run() int {
 func readInstructions() (review.Instructions, error) {
 	claudeMD, err := os.ReadFile(claudeMDPath)
 	if err != nil {
-		return review.Instructions{}, fmt.Errorf("read %s from main's checkout: %w", claudeMDPath, err)
+		return review.Instructions{}, fmt.Errorf("read %s from the default branch's checkout: %w", claudeMDPath, err)
 	}
 
 	reviewChange, err := os.ReadFile(reviewChangePath)
 	if err != nil {
-		return review.Instructions{}, fmt.Errorf("read %s from main's checkout: %w", reviewChangePath, err)
+		return review.Instructions{}, fmt.Errorf("read %s from the default branch's checkout: %w", reviewChangePath, err)
 	}
 
 	securityAudit, err := os.ReadFile(securityAuditPath)
 	if err != nil {
-		return review.Instructions{}, fmt.Errorf("read %s from main's checkout: %w", securityAuditPath, err)
+		return review.Instructions{}, fmt.Errorf("read %s from the default branch's checkout: %w", securityAuditPath, err)
 	}
 
 	return review.Instructions{

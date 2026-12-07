@@ -9,7 +9,7 @@ that one repository. The issue, PRD and ADR numbers in the code's comments are s
 
 ## What it does
 
-On each pull request into a project's `main`, the reviewer:
+On each pull request into a project's default branch (`main` below), the reviewer:
 
 1. reads the pull request (title, body, changed files, diff) through the GitHub API, as data;
 2. asks a Claude model for findings, through the Claude Code CLI with no tools, on the maintainer's Claude
@@ -62,6 +62,8 @@ jobs:
 
 Every line matters:
 
+- **`branches: [main]`** names the project's default branch; change it if the project's is not `main`.
+  The called job reviews pull requests into the default branch only, whatever this line says.
 - **`pull_request_target`**, not `pull_request`. It runs `main`'s copy of this file whatever the pull
   request changes, and it is the only event under which the review runs: on any other event the called
   job is skipped.
