@@ -8,9 +8,9 @@ import (
 )
 
 // ClaudeCLI asks the model through one run of the Claude Code CLI, `claude -p`,
-// on the maintainer's Claude subscription (ADR 0033), with the launcher the AI
-// reviewer shares with the scheduled audit (ci/internal/claudecode, issue
-// #277). It never puts the token in an error.
+// on the maintainer's Claude subscription (ADR 0033), with the launcher
+// ci/internal/claudecode (issue #277; in shift2eu the scheduled audit shares
+// it). It never puts the token in an error.
 type ClaudeCLI struct {
 	cli *claudecode.CLI
 }

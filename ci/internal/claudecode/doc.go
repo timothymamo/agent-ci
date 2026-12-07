@@ -5,6 +5,8 @@
 // (default or dontAsk only), an appended system prompt, safe mode, the working
 // directory, HOME, extra environment entries, PATH and a streamed transcript
 // as parameters. Every one's zero value is the AI reviewer's launch: no tools.
+// Here the AI reviewer is its only caller; the other parameters serve
+// shift2eu's scheduled audit, which this launcher was written to share.
 //
 // By default a run gets an empty working directory and an empty HOME of its
 // own; the trusted system prompt is always in a file of its own - in a
@@ -39,8 +41,8 @@
 // the launcher's cap on a line as the launcher does.
 //
 // It is no part of the product: it sits under ci/internal, so Go's internal
-// rule lets only packages under ci/ import it, and the depguard rule
-// claude-code-launcher-importers names the ones that may. It reads no file
+// rule lets only packages under ci/ import it (in shift2eu a depguard rule,
+// claude-code-launcher-importers, also names the ones that may). It reads no file
 // and looks up no environment variable itself; its callers hand it the CLI's
 // path, the token, the model and the tools. The one variable read on its
 // behalf is TMPDIR: os.MkdirTemp uses it, through os.TempDir, for the

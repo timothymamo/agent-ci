@@ -12,16 +12,20 @@ that one repository. The issue, PRD and ADR numbers in the code's comments are s
 On each pull request into a project's `main`, the reviewer:
 
 1. reads the pull request (title, body, changed files, diff) through the GitHub API, as data;
-2. asks a Claude model for findings, through one run of the Claude Code CLI with no tools, on the
-   maintainer's Claude subscription. Its instructions are the project's `CLAUDE.md` and its
+2. asks a Claude model for findings, through the Claude Code CLI with no tools, on the maintainer's Claude
+   subscription: one run for most pull requests, up to four for a large diff split at file boundaries, and one
+   more try per run after an unusable answer. Its instructions are the project's `CLAUDE.md` and its
    `review-change` and `security-audit` skills, read from the project's base branch;
 3. posts one review as the reviewer GitHub App: `COMMENT`, or `REQUEST_CHANGES` when a finding is blocking
    and the project allows it. It never approves.
 
 The review is advice for the maintainer. Do not make it a required check: a failed run (GitHub or the
 model failing, the subscription's usage limit, an expired token) shows as a failing check, never as a
-silent pass. A diff too large to review (over 300,000 bytes after golden files are left out, and not
-splittable) gets a review that says it was skipped, with a passing check.
+silent pass. Two cases end with a passing check and a review that says the change was not reviewed:
+
+- a diff too large: over 1,200,000 bytes as GitHub returns it, or, once the golden files of `testdata`
+  directories are left out, not splittable into at most four parts of 300,000 bytes;
+- two unusable answers from the model in a row.
 
 Drafts, pull requests from forks and pull requests into any branch but the default one are not reviewed;
 each shows as a skipped check.
@@ -93,8 +97,12 @@ Create an environment named exactly `ai-review` in the project (Settings, Enviro
 | `AI_REVIEWER_APP_PRIVATE_KEY` | A private key of that App (the whole `.pem` text). |
 | `CLAUDE_CODE_OAUTH_TOKEN` | The maintainer's Claude subscription token, from `claude setup-token`. |
 
-Do not also set these as repository or organization secrets, and never set `ANTHROPIC_API_KEY` anywhere:
-Claude Code would bill the API instead of the subscription, so the reviewer refuses to run beside one.
+Set them in the environment only, not also as repository or organization secrets: the environment's
+branch rule is what guards them.
+
+The review never uses an Anthropic API key. The workflow passes none, and the reviewer refuses to run if
+`ANTHROPIC_API_KEY` is in its step's environment, since Claude Code would then bill the API instead of the
+subscription. A secret of that name elsewhere in the project does not reach the review.
 
 The workflow reads no variable. To switch `request-changes` without a commit, set a repository variable
 and pass `request-changes: ${{ vars.AI_REVIEW_REQUEST_CHANGES == 'true' }}`.
@@ -119,8 +127,13 @@ The reviewer reads its instructions from the project's base branch and fails wit
 
 ### 5. Repository settings
 
-- agent-ci is public, so a public or private project can call it. If the project restricts which actions
-  and reusable workflows may run (Settings, Actions, General), allow `timothymamo/agent-ci`.
+- agent-ci is public, so a public or private project can call it. A private project needs a GitHub plan
+  that has environments (with their secrets and branch rule) for private repositories; public
+  repositories have them on every plan.
+- If the project restricts which actions and reusable workflows may run (Settings, Actions, General),
+  allow `timothymamo/agent-ci` and the three actions the called job uses: `actions/checkout`,
+  `actions/setup-go` and `actions/create-github-app-token`. (Not confirmed against a restricted project
+  yet.)
 - The check appears as **review / AI review**.
 
 ## How the secrets reach the job
@@ -173,9 +186,10 @@ compares it with the pinned integrity, and only then extracts the one binary.
 
 Projects carry no pin. They get a new CLI when they move to a newer agent-ci commit.
 
-The **Claude Code pin** workflow checks the pin against the npm registry on every pull request here, on
-pushes to `main` that touch it, and once a day. Renovate bumps the version but cannot bump the integrity;
-replace it by hand in the same pull request:
+The **Claude Code pin** workflow runs on every pull request here, so it can be a required check, and asks the
+npm registry only when the pull request changes the pin or what reads it. It also checks on pushes to `main`
+that touch those paths, and once a day. Renovate bumps the version but cannot bump the integrity; replace it
+by hand in the same pull request:
 
 ```sh
 npm view @anthropic-ai/claude-code-linux-x64@<version> dist.integrity
@@ -187,7 +201,7 @@ npm view @anthropic-ai/claude-code-linux-x64@<version> dist.integrity
 |---|---|
 | `ci/aireview` | The reviewer: reads the pull request, asks the model, posts the review. |
 | `ci/claudecodepin` | The pin check: compares the pin file with the npm registry. |
-| `ci/internal/claudecode` | The launcher both share: runs the CLI with a fixed, minimal environment and gates its tools. |
+| `ci/internal/claudecode` | The reviewer's launcher: runs the CLI with a fixed, minimal environment and gates its tools. |
 | `.github/workflows/ai-review.yml` | The reusable workflow projects call. |
 | `.github/workflows/claude-code-pin.yml` | The pin check, for this repository only. |
 | `.github/workflows/ci.yml` | This repository's own checks. |

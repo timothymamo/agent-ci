@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Installs the Claude Code CLI the AI reviewer asks its model through (PRD #161 milestone 4, ADR 0033)
-# and the scheduled audit runs (ADR 0040), run by each workflow's install step before any secret is in a
-# step's environment:
+# Installs the Claude Code CLI the AI reviewer asks its model through (shift2eu's PRD #161 milestone 4,
+# ADR 0033; there the scheduled audit runs it too, ADR 0040), run by the review workflow's install step
+# before any secret is in a step's environment:
 #
 #   install-claude-code.sh <directory> <platform package>@<X.Y.Z> <sha512-... npm integrity>
 #
@@ -81,7 +81,7 @@ if [ "${actual}" != "${integrity}" ]; then
 fi
 
 tar -xzf "${download}/${tgz}" -C "${dest}" package/claude
-# The verified tarball stays beside the binary, byte for byte what npm packed, so the audit's launcher
-# can check it against the pin again in the step that runs it (ADR 0040's model-job amendment).
+# The verified tarball stays beside the binary, byte for byte what npm packed, so a later step can
+# check it against the pin again (shift2eu's audit does, ADR 0040's model-job amendment).
 cp -- "${download}/${tgz}" "${dest}/claude-code.tgz"
 DISABLE_AUTOUPDATER=1 "${dest}/package/claude" --version

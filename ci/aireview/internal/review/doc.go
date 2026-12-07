@@ -5,9 +5,9 @@
 // dismisses its own earlier change requests once nothing blocking remains.
 //
 // The model call is one run of the Claude Code CLI, `claude -p`, on the
-// maintainer's Claude subscription (ClaudeCLI), through the launcher the
-// reviewer shares with the scheduled audit, ci/internal/claudecode (issue
-// #277): the model, no tools, every setting source, MCP server and slash command
+// maintainer's Claude subscription (ClaudeCLI), through the launcher
+// ci/internal/claudecode (issue #277; in shift2eu the scheduled audit
+// shares it): the model, no tools, every setting source, MCP server and slash command
 // off, the trusted instructions in a file of a temporary directory, the
 // untrusted pull request on stdin, an empty working directory and an empty
 // HOME of its own, and an explicit environment that inherits nothing of the

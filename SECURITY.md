@@ -16,6 +16,9 @@ tab and choose **Report a vulnerability**
 ([direct link](https://github.com/timothymamo/agent-ci/security/advisories/new)). Please do not open a
 public issue, pull request or discussion for it.
 
+If that page is not available, open an issue that asks for a private contact and says nothing about the
+problem itself.
+
 Include what you can: the affected tag or commit, the steps or input that show the problem, and the
 impact you see. Never include a real token or key; an invented one is enough.
 
