@@ -30,8 +30,8 @@ on:
     inputs:
       model:
         description: >-
-          The Anthropic model the review asks, as the Claude Code CLI's --model takes it
-          (letters, digits, "." and "-", starting with a letter or digit). Empty is the reviewer's default.
+          The Anthropic model the review asks, passed to the Claude Code CLI's --model: letters,
+          digits, "." and "-" only, starting with a letter or digit. Empty is the reviewer's default.
         type: string
         required: false
         default: ""

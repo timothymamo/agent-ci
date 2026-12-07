@@ -61,6 +61,10 @@ func run() int {
 		return fail(err)
 	}
 
+	// The job's log names what the run was asked to do, the model among it;
+	// String leaves the credentials out.
+	fmt.Printf("ai review: %s\n", settings)
+
 	instructions, err := readInstructions()
 	if err != nil {
 		return fail(err)

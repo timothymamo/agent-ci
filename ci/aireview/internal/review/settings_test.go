@@ -347,6 +347,10 @@ func TestSettingsStringPrintsNoCredential(t *testing.T) {
 		}
 	}
 
+	if !strings.Contains(got, "model="+settings.Model) {
+		t.Errorf("Settings.String() = %q, which does not name the model %q: the job's log says which model a review asked", got, settings.Model)
+	}
+
 	if !strings.Contains(got, settings.Repository) {
 		t.Errorf("Settings.String() = %q, which does not name the repository %q", got, settings.Repository)
 	}

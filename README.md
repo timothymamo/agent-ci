@@ -82,7 +82,7 @@ Inputs:
 
 | Input | Type | Default | Meaning |
 |---|---|---|---|
-| `model` | string | `""` | The Anthropic model, as the Claude Code CLI's `--model` takes it. Empty is the reviewer's default, `claude-sonnet-5-5`. |
+| `model` | string | `""` | The Anthropic model's name, passed to the Claude Code CLI's `--model`: letters, digits, `.` and `-` only, starting with a letter or digit, at most 64 characters (so no `[1m]` suffix). Empty is the reviewer's default, `claude-sonnet-5-5`. The job's log names the model asked. |
 | `request-changes` | boolean | `false` | `true` posts a review with a blocking finding as `REQUEST_CHANGES`. `false` posts every review as `COMMENT`. |
 
 ### 2. The `ai-review` environment and its secrets

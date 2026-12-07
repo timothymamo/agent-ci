@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/timothymamo/agent-ci/ci/internal/claudecode"
 )
 
 // The environment variables ci/aireview reads (ADR 0033), set by the review
@@ -103,7 +105,7 @@ func SettingsFromEnv(lookup func(string) (string, bool)) (Settings, error) {
 		s.Model = DefaultModel
 	}
 
-	if !validModelName(s.Model) {
+	if !claudecode.ValidModel(s.Model) {
 		return Settings{}, fmt.Errorf("%w: %s is not a model name (letters, digits, '.' and '-', starting with a letter or digit, at most 64)", ErrSettings, EnvModel)
 	}
 
@@ -192,32 +194,14 @@ func validSlug(s string) bool {
 	return true
 }
 
-// validModelName reports whether s reads as a model name: 1 to 64 bytes of
-// ASCII letters, digits, '.' and '-', the first a letter or a digit. It is the launcher's rule
-// (ci/internal/claudecode), checked here so a bad name fails the run before
-// anything is read from GitHub.
-func validModelName(s string) bool {
-	if s == "" || len(s) > 64 || s[0] == '-' || s[0] == '.' {
-		return false
-	}
-
-	for _, r := range s {
-		if !isASCIILetterOrDigit(r) && r != '.' && r != '-' {
-			return false
-		}
-	}
-
-	return true
-}
-
 // isASCIILetterOrDigit reports whether r is an ASCII letter or digit.
 func isASCIILetterOrDigit(r rune) bool {
 	return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9')
 }
 
-// String describes s without its credentials: the repository, number, login
-// and switch, and whether each credential is set, never its value.
+// String describes s without its credentials: the repository, number, login,
+// model and switch, and whether each credential is set, never its value.
 func (s Settings) String() string {
-	return fmt.Sprintf("repository=%s pull_request=%d login=%s request_changes=%t github_token_set=%t model_token_set=%t",
-		s.Repository, s.Number, s.BotLogin, s.RequestChanges, s.GitHubToken != "", s.ModelToken != "")
+	return fmt.Sprintf("repository=%s pull_request=%d login=%s model=%s request_changes=%t github_token_set=%t model_token_set=%t",
+		s.Repository, s.Number, s.BotLogin, s.Model, s.RequestChanges, s.GitHubToken != "", s.ModelToken != "")
 }

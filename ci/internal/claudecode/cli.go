@@ -251,7 +251,7 @@ func (c *CLI) Ask(ctx context.Context, p Prompt) (string, error) {
 		return "", fmt.Errorf("%w: the Claude Code CLI's path %q is not absolute", ErrModel, c.cfg.Path)
 	}
 
-	if !validModel(c.cfg.Model) {
+	if !ValidModel(c.cfg.Model) {
 		return "", fmt.Errorf("%w: the model %q is not a model name (letters, digits, '.' and '-')", ErrModel, cliCode(c.cfg.Model))
 	}
 
@@ -381,10 +381,12 @@ func (c *CLI) Ask(ctx context.Context, p Prompt) (string, error) {
 	}
 }
 
-// validModel reports whether model reads as a model name: 1 to 64 bytes of
+// ValidModel reports whether model reads as a model name: 1 to 64 bytes of
 // ASCII letters, digits, '.' and '-', the first a letter or a digit, so the
-// value after --model never reads as a flag of the CLI's.
-func validModel(model string) bool {
+// value after --model never reads as a flag of the CLI's. It is the one copy
+// of the rule: the reviewer's settings check a caller's model with it before
+// anything is read from GitHub.
+func ValidModel(model string) bool {
 	if model == "" || len(model) > 64 || model[0] == '-' || model[0] == '.' {
 		return false
 	}
