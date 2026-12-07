@@ -30,6 +30,15 @@ silent pass. Two cases end with a passing check and a review that says the chang
 Drafts, pull requests from forks and pull requests into any branch but the default one are not reviewed;
 each shows as a skipped check.
 
+### Known limits
+
+- **The scan knows no project's own host names.** Besides the model's review, a fixed-rule scan reads the
+  lines added to golden files that were left out of the diff, and lists what may be real data (account
+  IDs, IP addresses, host names, key-like strings) under "Found in the files not reviewed". Example
+  domains and cloud providers' own endpoints are allowed; a project's own domain is not, so a golden file
+  that holds it is listed on every pull request that adds such a line. There is no input to allow names
+  yet.
+
 ## Use it in a project
 
 ### 1. The caller workflow
