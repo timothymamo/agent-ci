@@ -138,6 +138,29 @@ The reviewer reads its instructions from the project's base branch and fails wit
 
 ### 5. Repository settings
 
+- **A public project must allow `pull_request_target` for the caller.** GitHub blocks that event on
+  public repositories by default. The run then ends as a startup failure with no job, and the error
+  "GitHub restricts `pull_request_target` on public repositories by default". Create an Actions policy
+  (Settings, Actions, Policies) that is active, targets `.github/workflows/ai-review.yml` only and allows
+  the one event, or with the API:
+
+  ```bash
+  gh api -X POST repos/OWNER/PROJECT/actions/policies -H "X-GitHub-Api-Version: 2026-03-10" --input - <<'EOF'
+  {
+    "name": "AI review may run on pull_request_target",
+    "enforcement": "active",
+    "conditions": {"workflow_path": {"include": [".github/workflows/ai-review.yml"], "exclude": []}},
+    "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}]
+  }
+  EOF
+  ```
+
+  With this policy alone a public project's review started (tried on 2026-12-07); the call into
+  agent-ci needed no `workflow_call` in the list. Whether the default still blocks the event for the
+  project's other workflows once this policy exists was not tried. Why the event is safe here:
+  [projects never run agent-ci's code from their own branch](#projects-never-run-agent-cis-code-from-their-own-branch).
+  Private repositories are not under the default
+  ([GitHub's documentation](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target#default-policy-for-pull_request_target)).
 - The workflow needs github.com. It finds its own commit through `job.workflow_repository` and
   `job.workflow_sha`, which GitHub Enterprise Server does not have; there the job's first step fails.
 - agent-ci is public, so a public or private project can call it. A private project needs a GitHub plan
@@ -168,8 +191,10 @@ secrets are the project's; agent-ci holds no secret of any project.
   merge ref: the called job is skipped before it asks for the environment.
 
 This is GitHub's documented behaviour
-([Reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)); it has
-not run end to end yet, since that needs a first calling project.
+([Reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)). A trial
+project confirmed the main path on 2026-12-07: with the three secrets set in the environment only and
+passed by name, the called job found its own commit, minted the App's token and posted a review. The
+cases of a secret left out or not set were not tried.
 
 ## Projects never run agent-ci's code from their own branch
 
