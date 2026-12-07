@@ -101,10 +101,11 @@ for want in \
 done
 
 # No expression inside a run: script: values reach a script through env: only. A run: script is the
-# text of a "run: |" block, or the rest of a one-line run:.
+# text of a "run: |" block, or the rest of a one-line run:, whether run: is a step's first key ("- run:")
+# or a later one. A block's lines are indented deeper than its key.
 spliced="$(awk '
-	/^[[:space:]]*run:[[:space:]]*[|>]/ { match($0, /^[[:space:]]*/); indent = RLENGTH; inrun = 1; next }
-	/^[[:space:]]*run:/ { if (index($0, "${{")) print FILENAME ":" FNR ": " $0; next }
+	/^[[:space:]]*(-[[:space:]]+)?run:[[:space:]]*[|>]/ { match($0, /^[[:space:]]*(-[[:space:]]+)?/); indent = RLENGTH; inrun = 1; next }
+	/^[[:space:]]*(-[[:space:]]+)?run:/ { if (index($0, "${{")) print FILENAME ":" FNR ": " $0; next }
 	inrun {
 		match($0, /^[[:space:]]*/)
 		if ($0 !~ /^[[:space:]]*$/ && RLENGTH <= indent) { inrun = 0 }
