@@ -23,7 +23,8 @@ model failing, the subscription's usage limit, an expired token) shows as a fail
 silent pass. A diff too large to review (over 300,000 bytes after golden files are left out, and not
 splittable) gets a review that says it was skipped, with a passing check.
 
-Drafts and pull requests from forks are not reviewed; each shows as a skipped check.
+Drafts, pull requests from forks and pull requests into any branch but the default one are not reviewed;
+each shows as a skipped check.
 
 ## Use it in a project
 

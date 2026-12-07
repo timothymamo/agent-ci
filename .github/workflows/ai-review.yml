@@ -65,10 +65,13 @@ jobs:
     # (which would run the pull request's copy of the caller) never reaches the secrets. Drafts are
     # skipped (marking one ready starts a review), and so are pull requests from forks: the agents,
     # Renovate and release-please push branches to the project's repository, and a fork must not be able
-    # to spend the maintainer's subscription usage. Each shows as a skipped check.
+    # to spend the maintainer's subscription usage. Only pull requests into the default branch are
+    # reviewed, whatever branches the caller's trigger names: the instructions are read from the base
+    # branch, and they are the default branch's or none. Each shows as a skipped check.
     if: >-
       ${{ github.event_name == 'pull_request_target' && !github.event.pull_request.draft
-      && github.event.pull_request.head.repo.full_name == github.repository }}
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.base.ref == github.event.repository.default_branch }}
     runs-on: ubuntu-latest
     # The model's answer can take minutes (the program gives each call at most ten minutes and the whole
     # run fifteen); nothing else here is slow.
