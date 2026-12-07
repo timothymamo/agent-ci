@@ -191,8 +191,10 @@ secrets are the project's; agent-ci holds no secret of any project.
   merge ref: the called job is skipped before it asks for the environment.
 
 This is GitHub's documented behaviour
-([Reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)); it has
-not run end to end yet, since that needs a first calling project.
+([Reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)). A trial
+project confirmed the main path on 2026-12-07: with the three secrets set in the environment only and
+passed by name, the called job found its own commit, minted the App's token and posted a review. The
+cases of a secret left out or not set were not tried.
 
 ## Projects never run agent-ci's code from their own branch
 
