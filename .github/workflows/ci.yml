@@ -1,0 +1,183 @@
+name: CI
+
+# agent-ci's own checks: the Go tests with the race detector, golangci-lint, govulncheck, shellcheck,
+# actionlint and the workflow checks of tests/check-workflows.sh. pull_request, never
+# pull_request_target: every job runs the pull request's own code with a read-only GITHUB_TOKEN, no secret
+# and no environment.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+# A newer push to a pull request cancels its superseded run; a push to main never cancels a main run in
+# progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # cache: false on every setup-go step: no job restores a build cache another run saved.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: go vet
+        env:
+          GOFLAGS: -mod=readonly
+        run: go vet ./...
+      - name: go test -race
+        env:
+          GOFLAGS: -mod=readonly
+        run: go test -race ./...
+      # What ai-review.yml runs in a project: the reviewer builds with no module download and no other
+      # Go than the one installed.
+      - name: Build the reviewer as the reusable workflow does
+        env:
+          GOFLAGS: -mod=readonly
+          GOPROXY: "off"
+          GOTOOLCHAIN: local
+        run: go build -trimpath -o "${RUNNER_TEMP}/aireview" ./ci/aireview
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # .golangci.yml holds the rules, the standard-library-only rule of the two programs among them.
+      # skip-cache: the job restores nothing another run saved.
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        env:
+          GOFLAGS: -mod=readonly
+        with:
+          # renovate: datasource=github-releases depName=golangci/golangci-lint
+          version: v2.15.0
+          skip-cache: true
+
+  lint-shell:
+    name: Lint shell scripts and workflows
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # renovate: datasource=github-releases depName=koalaman/shellcheck
+      SHELLCHECK_VERSION: "v0.11.0"
+      # SHA-256 of shellcheck-<version>.linux.x86_64.tar.gz, the runner's architecture. Renovate moves
+      # digestVersion and the digest together with the version.
+      # renovate: datasource=github-release-attachments depName=koalaman/shellcheck digestVersion=v0.11.0
+      SHELLCHECK_SHA256: "b7af85e41cc99489dcc21d66c6d5f3685138f06d34651e6d34b42ec6d54fe6f6"
+      # Built from source by go run, which checks the module against Go's checksum database.
+      # renovate: datasource=go depName=github.com/rhysd/actionlint
+      ACTIONLINT_VERSION: "v1.7.12"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Install the pinned shellcheck
+        run: |
+          set -euo pipefail
+          if ! [[ "${SHELLCHECK_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=.github/workflows/ci.yml::SHELLCHECK_VERSION is not a release tag like v1.2.3"
+            exit 1
+          fi
+          name="shellcheck-${SHELLCHECK_VERSION}"
+          asset="${name}.linux.x86_64.tar.gz"
+          # Worst case 120 + 120 = 240 s, below the job's 10 minutes.
+          curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --connect-timeout 20 --max-time 120 --retry-max-time 120 -o "${RUNNER_TEMP}/${asset}" \
+            "https://github.com/koalaman/shellcheck/releases/download/${SHELLCHECK_VERSION}/${asset}"
+          if ! echo "${SHELLCHECK_SHA256}  ${RUNNER_TEMP}/${asset}" | sha256sum -c --strict -; then
+            echo "::error file=.github/workflows/ci.yml::${asset} does not match SHELLCHECK_SHA256"
+            exit 1
+          fi
+          tar -C "${RUNNER_TEMP}" --no-same-owner -xzf "${RUNNER_TEMP}/${asset}"
+          mkdir -p "${RUNNER_TEMP}/shellcheck-bin"
+          install -m 0755 "${RUNNER_TEMP}/${name}/shellcheck" "${RUNNER_TEMP}/shellcheck-bin/shellcheck"
+          echo "${RUNNER_TEMP}/shellcheck-bin" >> "${GITHUB_PATH}"
+      # The pinned shellcheck must be the one on the PATH: actionlint is handed its path below.
+      - name: shellcheck the tracked shell scripts
+        run: |
+          set -euo pipefail
+          if [ "$(command -v shellcheck)" != "${RUNNER_TEMP}/shellcheck-bin/shellcheck" ]; then
+            echo "::error file=.github/workflows/ci.yml::the shellcheck on the PATH is not the pinned one"
+            exit 1
+          fi
+          shellcheck --version
+          git ls-files -z -- '*.sh' | xargs -0 shellcheck
+      # actionlint hands every run: script to the same shellcheck; -pyflakes= turns off a check of
+      # Python scripts, which no workflow here has.
+      - name: actionlint the workflows
+        run: |
+          set -euo pipefail
+          if ! [[ "${ACTIONLINT_VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error file=.github/workflows/ci.yml::ACTIONLINT_VERSION is not a release tag like v1.2.3"
+            exit 1
+          fi
+          go run "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}" \
+            -shellcheck "$(command -v shellcheck)" -pyflakes=
+      # The reusable workflow's safeguards and the pin of every action, as text checks.
+      - name: Check the workflows' safeguards
+        run: tests/check-workflows.sh
+
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    # Plain steps, not golang/govulncheck-action: the action passes setup-go a go-version of "stable",
+    # which overrides go-version-file, and installs govulncheck at @latest.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      # govulncheck reports standard-library vulnerabilities for the Go it runs with, so that Go must be
+      # the one the reviewer is built with in a project's review.
+      - name: Go matches go.mod
+        run: |
+          want="go$(go list -m -f '{{.GoVersion}}')"
+          got="$(go env GOVERSION)"
+          echo "go.mod go directive: ${want}"
+          echo "GOVERSION: ${got}"
+          if [ "${got}" != "${want}" ]; then
+            echo "::error::setup-go installed ${got}, but go.mod declares ${want}"
+            exit 1
+          fi
+      - name: Install govulncheck
+        env:
+          # renovate: datasource=go depName=golang.org/x/vuln
+          GOVULNCHECK_VERSION: v1.10.0
+        run: go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+      - name: govulncheck
+        run: |
+          govulncheck -version
+          govulncheck ./...

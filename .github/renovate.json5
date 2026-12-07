@@ -1,0 +1,90 @@
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: [
+    'config:recommended',
+    // Keep workflow actions pinned to commit SHAs, with the version in a trailing comment.
+    'helpers:pinGitHubActionDigests',
+    ':semanticCommits',
+  ],
+  // Run every night, between 22:00 and 05:59 Amsterdam time. The hosted Renovate app runs every few
+  // hours, not on the clock, so a window this wide should catch at least one hosted run each night.
+  timezone: 'Europe/Amsterdam',
+  schedule: ['* 22-23,0-5 * * *'],
+  labels: ['dependencies'],
+  // Never automerge: every pull request is the maintainer's to merge.
+  automerge: false,
+  postUpdateOptions: ['gomodTidy'],
+  // Open security PRs from the OSV database straight away, outside the nightly schedule.
+  osvVulnerabilityAlerts: true,
+  packageRules: [
+    {
+      description: 'Batch non-major Go module updates into one PR',
+      matchManagers: ['gomod'],
+      matchDepTypes: ['require', 'indirect'],
+      matchUpdateTypes: ['minor', 'patch', 'digest'],
+      groupName: 'Go modules',
+    },
+    {
+      description: 'Batch GitHub Actions updates into one PR',
+      matchManagers: ['github-actions'],
+      groupName: 'GitHub Actions',
+    },
+    {
+      // The reviewer is built in every project's review with the Go that go.mod declares (setup-go's
+      // go-version-file, GOTOOLCHAIN=local). Renovate leaves the go directive alone by default.
+      description: 'Go toolchain: go.mod go directive',
+      matchDatasources: ['golang-version'],
+      rangeStrategy: 'bump',
+      groupName: 'Go toolchain',
+    },
+    {
+      // ci.yml pins shellcheck by version and by the SHA-256 of its Linux tarball: one PR for both.
+      description: 'shellcheck: ci.yml version and digest together',
+      matchDepNames: ['koalaman/shellcheck'],
+      groupName: 'shellcheck',
+      prBodyNotes: [
+        '**Before merging:** `digestVersion` in `.github/workflows/ci.yml` must equal the new version, and the "Lint shell scripts and workflows" check must be green: it downloads the release and checks it against `SHELLCHECK_SHA256`. shellcheck releases carry no signature or attestation, so compare the new digest with the one GitHub lists for the release asset.',
+      ],
+    },
+    {
+      // The Claude Code CLI the AI review workflow installs is pinned in one file,
+      // .github/claude-code.yaml: by version (its version: line, which the "Versions annotated with"
+      // manager reads) and by the npm integrity of its tarball (its integrity: line), which Renovate
+      // cannot update: a bump must replace the integrity in the same PR. The "Claude Code pin" check
+      // (.github/workflows/claude-code-pin.yml) compares the PR's pinned integrity with the npm
+      // registry's dist.integrity of exactly the pinned version, and fails the PR until the integrity
+      // is replaced. A post-upgrade task cannot do it: allowedPostUpgradeCommands is a setting of a
+      // self-hosted Renovate only.
+      description: 'Claude Code CLI: .github/claude-code.yaml version, with the integrity updated by hand in the same PR; the Claude Code pin check fails the PR until it is',
+      matchDepNames: ['@anthropic-ai/claude-code-linux-x64'],
+      prBodyNotes: [
+        '**Before merging:** replace `integrity:` in `.github/claude-code.yaml` with the output of `npm view @anthropic-ai/claude-code-linux-x64@<new version> dist.integrity`: the **Claude Code pin** check fails this PR until it is replaced, and its error names the published integrity. Do not merge while it is red. Also check that the CLI still accepts every flag `ci/internal/claudecode/cli.go` passes (`claude --help`). Projects get the new CLI only with the next agent-ci tag they pin.',
+      ],
+    },
+  ],
+  customManagers: [
+    {
+      // "# renovate: datasource=github-release-attachments depName=<owner/repo> digestVersion=<tag>" above
+      // a quoted SHA-256 of one release asset. Renovate finds the asset whose digest it is in the
+      // <tag> release, takes the same asset's digest from the new release, and updates digestVersion and
+      // the digest together.
+      description: 'SHA-256 digests of GitHub release assets in ci.yml',
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.github/workflows/ci\\.yml$/'],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>github-release-attachments) depName=(?<depName>\\S+) digestVersion=(?<currentValue>\\S+)\\s+\\S+:\\s*"(?<currentDigest>[a-f0-9]{64})"',
+      ],
+    },
+    {
+      // shift2eu's manager: the version on the line below the comment, quoted or not. It reads the
+      // Claude Code pin file, and ci.yml's golangci-lint, shellcheck, actionlint and govulncheck
+      // versions.
+      description: 'Versions annotated with "# renovate: datasource=... depName=..." on the line above',
+      customType: 'regex',
+      managerFilePatterns: ['/^\\.github/workflows/ci\\.yml$/', '/^\\.github/claude-code\\.yaml$/'],
+      matchStrings: [
+        '# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)(?: versioning=(?<versioning>\\S+))?\\s+\\S+:\\s*"?(?<currentValue>[^"\\s@]+)"?',
+      ],
+    },
+  ],
+}
