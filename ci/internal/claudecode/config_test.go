@@ -139,6 +139,8 @@ func TestAskRefusesAConfigOfTheWrongShape(t *testing.T) {
 		{name: "an empty model", model: "", refusal: "is not a model name"},
 		{name: "a model with a space", model: "claude opus", refusal: "is not a model name"},
 		{name: "a model with a shell character", model: "claude;opus", refusal: "is not a model name"},
+		{name: "a model that reads as a flag", model: "--tools", refusal: "is not a model name"},
+		{name: "a model that starts with a dot", model: ".claude", refusal: "is not a model name"},
 		{name: "a model over 64 bytes", model: strings.Repeat("a", 65), refusal: "is not a model name"},
 		{name: "an empty tool name", model: "claude-fable-5-2", tools: []string{""}, refusal: "is not a tool name"},
 		{name: "a permission rule as a tool", model: "claude-fable-5-2", tools: []string{"Bash(git log:*)"}, refusal: "is not a tool name"},

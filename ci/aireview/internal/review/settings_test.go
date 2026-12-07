@@ -290,6 +290,8 @@ func TestSettingsFromEnvRefusesBadSettings(t *testing.T) {
 		{name: "an Anthropic API key is set", mutate: set(anthropicAPIKeyVar, testAPIKey), wantVar: anthropicAPIKeyVar},
 		{name: "a model with a space", mutate: set(review.EnvModel, "claude opus"), wantVar: review.EnvModel},
 		{name: "a model that reads as a flag's value", mutate: set(review.EnvModel, "claude;--tools=Bash"), wantVar: review.EnvModel},
+		{name: "a model that reads as a flag", mutate: set(review.EnvModel, "--tools"), wantVar: review.EnvModel},
+		{name: "a model that starts with a dot", mutate: set(review.EnvModel, ".claude"), wantVar: review.EnvModel},
 		{name: "a model with an underscore", mutate: set(review.EnvModel, "claude_opus"), wantVar: review.EnvModel},
 		{name: "a model of 65 bytes", mutate: set(review.EnvModel, strings.Repeat("a", 65)), wantVar: review.EnvModel},
 		{name: "a switch value of yes", mutate: set(review.EnvRequestChanges, "yes"), wantVar: review.EnvRequestChanges},

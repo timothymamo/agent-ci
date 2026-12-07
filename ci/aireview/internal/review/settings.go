@@ -56,7 +56,7 @@ type Settings struct {
 // starting with a letter or digit); EnvGitHubToken or EnvModelToken is unset
 // or empty; ANTHROPIC_API_KEY is set to anything but ""; EnvModel is set to
 // something that is not a model name (1 to 64 ASCII letters, digits, '.' and
-// '-', the launcher's own rule); or EnvRequestChanges
+// '-', starting with a letter or digit, the launcher's own rule); or EnvRequestChanges
 // is set to anything but "", "false" or "true"; or EnvStepSummary is set to a
 // value that is not an absolute path. BotLogin is the slug followed by "[bot]";
 // Model is DefaultModel when EnvModel is unset or empty;
@@ -104,7 +104,7 @@ func SettingsFromEnv(lookup func(string) (string, bool)) (Settings, error) {
 	}
 
 	if !validModelName(s.Model) {
-		return Settings{}, fmt.Errorf("%w: %s is not a model name (letters, digits, '.' and '-', at most 64)", ErrSettings, EnvModel)
+		return Settings{}, fmt.Errorf("%w: %s is not a model name (letters, digits, '.' and '-', starting with a letter or digit, at most 64)", ErrSettings, EnvModel)
 	}
 
 	switch lookupValue(lookup, EnvRequestChanges) {
@@ -193,11 +193,11 @@ func validSlug(s string) bool {
 }
 
 // validModelName reports whether s reads as a model name: 1 to 64 bytes of
-// ASCII letters, digits, '.' and '-'. It is the launcher's rule
+// ASCII letters, digits, '.' and '-', the first a letter or a digit. It is the launcher's rule
 // (ci/internal/claudecode), checked here so a bad name fails the run before
 // anything is read from GitHub.
 func validModelName(s string) bool {
-	if s == "" || len(s) > 64 {
+	if s == "" || len(s) > 64 || s[0] == '-' || s[0] == '.' {
 		return false
 	}
 

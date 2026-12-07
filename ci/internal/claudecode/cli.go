@@ -94,7 +94,7 @@ type Config struct {
 	// CLAUDE_CODE_OAUTH_TOKEN and never put in an error.
 	Token string
 	// Model is the model the CLI is told to ask with --model: letters,
-	// digits, '.' and '-' only, never empty, so no run asks the CLI's own
+	// digits, '.' and '-' only, starting with a letter or digit, never empty, so no run asks the CLI's own
 	// default model.
 	Model string
 	// Timeout is the run's own deadline.
@@ -382,9 +382,10 @@ func (c *CLI) Ask(ctx context.Context, p Prompt) (string, error) {
 }
 
 // validModel reports whether model reads as a model name: 1 to 64 bytes of
-// ASCII letters, digits, '.' and '-'.
+// ASCII letters, digits, '.' and '-', the first a letter or a digit, so the
+// value after --model never reads as a flag of the CLI's.
 func validModel(model string) bool {
-	if model == "" || len(model) > 64 {
+	if model == "" || len(model) > 64 || model[0] == '-' || model[0] == '.' {
 		return false
 	}
 
