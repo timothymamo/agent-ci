@@ -108,7 +108,7 @@ func RenderFiltered(headSHA string, answer Answer, event Event, diff string, lef
 const MaxTextUnits = 65_000
 
 // adviceFooter closes every review's body, whatever Render cuts.
-const adviceFooter = "\n---\n\n_This review is advice for the maintainer from the AI reviewer (ADR 0033). " +
+const adviceFooter = "\n---\n\n_This review is advice for the maintainer from the AI reviewer. " +
 	"It never approves: only the maintainer's approval counts._\n"
 
 // The notes that end a text Render cut to GitHub's limit.
@@ -437,7 +437,7 @@ func notReviewedNote(leftOut LeftOut) string {
 
 	if len(files) > 0 {
 		fmt.Fprintf(&note, "\n### Not reviewed\n\n%s left out of the diff the AI review read, "+
-			"as a generated or golden file (ADR 0033), and not reviewed:\n\n",
+			"as a generated or golden file, and not reviewed:\n\n",
 			plural(len(files), "This file was", fmt.Sprintf("Each of these %d files was", len(files))))
 
 		listed := files[:min(len(files), MaxListedExcluded)]
@@ -455,7 +455,7 @@ func notReviewedNote(leftOut LeftOut) string {
 	if len(findings) > 0 {
 		note.WriteString("\n### Found in the files not reviewed\n\n" +
 			"A scan of the lines these files add, by fixed rules and no model, found what may be real data, " +
-			"which CLAUDE.md rule 2 keeps out of the repository. Each finding names the file, the line and " +
+			"which does not belong in a repository. Each finding names the file, the line and " +
 			"what was found, never the value:\n\n")
 
 		listed := findings[:min(len(findings), MaxScanFindings)]

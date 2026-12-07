@@ -445,7 +445,7 @@ func askForAnswer(ctx context.Context, model Asker, prompt Prompt, number int, n
 
 	// The notice is best effort: a log that cannot be written costs no review.
 	_, _ = fmt.Fprintf(notices, "::notice title=AI review retried::%s\n", AnnotationData(fmt.Sprintf(
-		"The model's answer for %spull request #%d failed the shape check (%s), so it was asked once more (issue #316).",
+		"The model's answer for %spull request #%d failed the shape check (%s), so it was asked once more.",
 		part, number, check)))
 
 	answer, err = askOnce(ctx, model, prompt, number)
