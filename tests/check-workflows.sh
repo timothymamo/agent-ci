@@ -64,6 +64,8 @@ if [ "$(grep -cE '^[^#]*:[[:space:]]+write[[:space:]]*$' "${review}")" != 1 ] ||
 fi
 
 # Two checkouts: agent-ci at the called commit, and the project with no ref and no repository.
+# The step before them fails when the called repository or commit is empty, so the first checkout never
+# falls back to the project. It is the job's first step.
 if [ "$(grep -cE '^[^#]*uses:[[:space:]]+actions/checkout@' "${review}")" != 2 ]; then
 	fail "${review}: does not hold exactly two checkouts"
 fi
@@ -74,12 +76,21 @@ fi
 for want in \
 	'          repository: ${{ job.workflow_repository }}' \
 	'          ref: ${{ job.workflow_sha }}' \
+	'          CALLED_REPOSITORY: ${{ job.workflow_repository }}' \
+	'          CALLED_SHA: ${{ job.workflow_sha }}' \
+	'          if ! [[ "${CALLED_REPOSITORY}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||' \
+	'            ! [[ "${CALLED_SHA}" =~ ^[0-9a-f]{40}$ ]]; then' \
 	'          path: agent-ci' \
 	'          path: project'; do
 	if ! grep -qF -- "${want}" "${review}"; then
 		fail "${review}: does not hold \"${want}\""
 	fi
 done
+first_step="$(grep -nE '^      - ' "${review}" | head -n 1)"
+case "${first_step}" in
+*'- name: Check which agent-ci commit was called') ;;
+*) fail "${review}: the first step does not check which agent-ci commit was called" ;;
+esac
 if [ "$(grep -cE '^          persist-credentials: false$' "${review}")" != 2 ]; then
 	fail "${review}: a checkout leaves its credential in .git/config"
 fi

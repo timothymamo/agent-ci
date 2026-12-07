@@ -89,6 +89,20 @@ jobs:
       contents: read
       pull-requests: read
     steps:
+      # The two values the next step checks out by. An empty repository or ref would make that checkout
+      # fall back to the project itself, and the reviewer would be built from the project: fail instead.
+      # Both reach the script through env: only.
+      - name: Check which agent-ci commit was called
+        env:
+          CALLED_REPOSITORY: ${{ job.workflow_repository }}
+          CALLED_SHA: ${{ job.workflow_sha }}
+        run: |
+          if ! [[ "${CALLED_REPOSITORY}" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] ||
+            ! [[ "${CALLED_SHA}" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error title=AI review::the called workflow's repository or commit is not known (job.workflow_repository, job.workflow_sha): the reviewer is built from agent-ci at the called commit or not at all"
+            exit 1
+          fi
+          echo "The reviewer comes from ${CALLED_REPOSITORY} at ${CALLED_SHA}."
       # agent-ci itself, at the commit of this workflow file that the caller pinned: the reviewer, the
       # Claude Code pin and the install script are read from here and nowhere else. No credential is left
       # in .git/config.
