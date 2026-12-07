@@ -1,0 +1,215 @@
+# agent-ci
+
+Reusable CI for agent projects: an AI reviewer for pull requests, as a GitHub Actions workflow that any
+repository can call, in any language. The reviewer and everything it runs with live here; a project carries
+one small caller workflow and no reviewer code.
+
+It comes from [shift2eu](https://github.com/timothymamo/shift2eu) (commit `b0e66e5`), where it reviewed
+that one repository. The issue, PRD and ADR numbers in the code's comments are shift2eu's.
+
+## What it does
+
+On each pull request into a project's `main`, the reviewer:
+
+1. reads the pull request (title, body, changed files, diff) through the GitHub API, as data;
+2. asks a Claude model for findings, through one run of the Claude Code CLI with no tools, on the
+   maintainer's Claude subscription. Its instructions are the project's `CLAUDE.md` and its
+   `review-change` and `security-audit` skills, read from the project's base branch;
+3. posts one review as the reviewer GitHub App: `COMMENT`, or `REQUEST_CHANGES` when a finding is blocking
+   and the project allows it. It never approves.
+
+The review is advice for the maintainer. Do not make it a required check: a failed run (GitHub or the
+model failing, the subscription's usage limit, an expired token) shows as a failing check, never as a
+silent pass. A diff too large to review (over 300,000 bytes after golden files are left out, and not
+splittable) gets a review that says it was skipped, with a passing check.
+
+Drafts and pull requests from forks are not reviewed; each shows as a skipped check.
+
+## Use it in a project
+
+### 1. The caller workflow
+
+Add this file to the project as `.github/workflows/ai-review.yml`, on `main`:
+
+```yaml
+name: AI review
+
+on:
+  pull_request_target:
+    types: [opened, reopened, ready_for_review, synchronize]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  review:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: timothymamo/agent-ci/.github/workflows/ai-review.yml@<COMMIT SHA OF THE TAG> # v0.1.0
+    with:
+      request-changes: false
+    secrets:
+      AI_REVIEWER_APP_CLIENT_ID: ${{ secrets.AI_REVIEWER_APP_CLIENT_ID }}
+      AI_REVIEWER_APP_PRIVATE_KEY: ${{ secrets.AI_REVIEWER_APP_PRIVATE_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+```
+
+Every line matters:
+
+- **`pull_request_target`**, not `pull_request`. It runs `main`'s copy of this file whatever the pull
+  request changes, and it is the only event under which the review runs: on any other event the called
+  job is skipped.
+- **The commit SHA**, with the tag in a comment. Replace `<COMMIT SHA OF THE TAG>` with the 40-character
+  commit of an agent-ci release (`git ls-remote https://github.com/timothymamo/agent-ci 'refs/tags/v0.1.0^{}'`,
+  or without `^{}` when that prints nothing). Renovate then moves the SHA and the comment together. Never
+  call it by a branch or a tag alone.
+- **`permissions`** on the job: exactly `contents: read` and `pull-requests: read`. A called workflow can
+  only lower what its caller grants, and the called job asks for these two. With less, the run fails
+  before it starts.
+- **`secrets`**, passed by name. See [how the secrets reach the job](#how-the-secrets-reach-the-job).
+- **No `concurrency` and no `environment`** on the caller's job, and it needs no `if`. The called job sets
+  all three itself.
+
+Inputs:
+
+| Input | Type | Default | Meaning |
+|---|---|---|---|
+| `model` | string | `""` | The Anthropic model, as the Claude Code CLI's `--model` takes it. Empty is the reviewer's default, `claude-sonnet-5-5`. |
+| `request-changes` | boolean | `false` | `true` posts a review with a blocking finding as `REQUEST_CHANGES`. `false` posts every review as `COMMENT`. |
+
+### 2. The `ai-review` environment and its secrets
+
+Create an environment named exactly `ai-review` in the project (Settings, Environments):
+
+- **Deployment branches:** selected branches, `main` only. This is what keeps the secrets from any
+  workflow run that is not `main`'s copy of the caller.
+- **Environment secrets:**
+
+| Secret | What it is |
+|---|---|
+| `AI_REVIEWER_APP_CLIENT_ID` | The reviewer GitHub App's client ID (`Iv23…`), not its numeric App ID. |
+| `AI_REVIEWER_APP_PRIVATE_KEY` | A private key of that App (the whole `.pem` text). |
+| `CLAUDE_CODE_OAUTH_TOKEN` | The maintainer's Claude subscription token, from `claude setup-token`. |
+
+Do not also set these as repository or organization secrets, and never set `ANTHROPIC_API_KEY` anywhere:
+Claude Code would bill the API instead of the subscription, so the reviewer refuses to run beside one.
+
+The workflow reads no variable. To switch `request-changes` without a commit, set a repository variable
+and pass `request-changes: ${{ vars.AI_REVIEW_REQUEST_CHANGES == 'true' }}`.
+
+### 3. The reviewer GitHub App
+
+A GitHub App of your own, installed on the project, with exactly these repository permissions:
+
+- **Pull requests: Read and write** (to post its reviews and dismiss its own earlier change requests);
+- **Contents: Read**.
+
+The job mints a token for the project's repository alone, with those two permissions, and GitHub revokes
+it when the job ends.
+
+### 4. Files the project needs on `main`
+
+The reviewer reads its instructions from the project's base branch and fails without any of them:
+
+- `CLAUDE.md`
+- `.claude/skills/review-change/SKILL.md`
+- `.claude/skills/security-audit/SKILL.md`
+
+### 5. Repository settings
+
+- agent-ci is public, so a public or private project can call it. If the project restricts which actions
+  and reusable workflows may run (Settings, Actions, General), allow `timothymamo/agent-ci`.
+- The check appears as **review / AI review**.
+
+## How the secrets reach the job
+
+A called workflow's job runs in the caller's repository. The `github` context, the environment and the
+secrets are the project's; agent-ci holds no secret of any project.
+
+- The called job names the environment (`environment: ai-review`). The caller's job cannot: GitHub does
+  not allow `environment` on a job that calls a reusable workflow.
+- The caller must still pass each secret by name, as in the workflow above. Passing by name works even
+  though the secret exists only in the environment: because the called job names the environment, each
+  name resolves to the environment's secret.
+- A secret that the caller does not pass is an empty string in the called job, with no error from GitHub.
+  The called workflow marks all three `required`, so leaving one out of `secrets:` fails the run. That
+  check is only on the name: a secret that is passed but not set in the environment fails later, at the
+  step that mints the App's token or at the reviewer's own check.
+- The environment's deployment-branch rule is checked against the run's ref. Under `pull_request_target`
+  that is `main`, so the job gets the secrets. A caller on `pull_request` runs on the pull request's
+  merge ref: the called job is skipped before it asks for the environment.
+
+This is GitHub's documented behaviour
+([Reuse workflows](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)); it has
+not run end to end yet, since that needs a first calling project.
+
+## Projects never run agent-ci's code from their own branch
+
+The reviewer holds a token that can post reviews and a subscription token, so a pull request must not be
+able to change what runs with them. Three rules keep that true:
+
+1. **The reviewer comes from agent-ci, at the pinned commit.** The called job checks out agent-ci at the
+   commit of the workflow file the caller named (`job.workflow_sha`), builds `ci/aireview` from it, and
+   reads the Claude Code pin and the install script from it. Nothing of the reviewer is read from the
+   project. The build runs with `GOPROXY=off` and `GOTOOLCHAIN=local`: it downloads nothing.
+2. **The project is checked out at its base branch only, as data.** The second checkout names no ref, so
+   under `pull_request_target` it is `main`. From it the reviewer reads `CLAUDE.md` and the two skills,
+   and nothing there is built or run. A pull request that edits them is reviewed by `main`'s versions.
+3. **The pull request is never checked out.** It reaches the model as text, through the API. The model
+   has no tools: it runs no command and reads no file.
+
+So a project's pull request can change neither the reviewer, nor the CLI it runs, nor its instructions.
+What can change them is a merge to the project's `main` (the caller and the instructions) or a new
+agent-ci commit that the project's maintainer chose to pin.
+
+## The Claude Code pin
+
+`.github/claude-code.yaml` pins the Claude Code CLI the review installs: an exact version of the
+`linux-x64` platform package and the npm `sha512` integrity of its tarball.
+`.github/scripts/install-claude-code.sh` downloads the tarball with `npm pack` (no install script runs),
+compares it with the pinned integrity, and only then extracts the one binary.
+
+Projects carry no pin. They get a new CLI when they move to a newer agent-ci commit.
+
+The **Claude Code pin** workflow checks the pin against the npm registry on every pull request here, on
+pushes to `main` that touch it, and once a day. Renovate bumps the version but cannot bump the integrity;
+replace it by hand in the same pull request:
+
+```sh
+npm view @anthropic-ai/claude-code-linux-x64@<version> dist.integrity
+```
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `ci/aireview` | The reviewer: reads the pull request, asks the model, posts the review. |
+| `ci/claudecodepin` | The pin check: compares the pin file with the npm registry. |
+| `ci/internal/claudecode` | The launcher both share: runs the CLI with a fixed, minimal environment and gates its tools. |
+| `.github/workflows/ai-review.yml` | The reusable workflow projects call. |
+| `.github/workflows/claude-code-pin.yml` | The pin check, for this repository only. |
+| `.github/workflows/ci.yml` | This repository's own checks. |
+| `tests/check-workflows.sh` | Text checks of the workflows' safeguards. |
+
+The programs import the Go standard library only (golangci-lint's `depguard` rule holds that); the tests
+also use `go-cmp`.
+
+## Develop
+
+```sh
+go test -race ./...
+tests/check-workflows.sh
+```
+
+CI also runs golangci-lint, govulncheck, shellcheck and actionlint, at the versions `ci.yml` pins. The
+tests fake GitHub, the npm registry and the Claude Code CLI; none reaches the network.
+
+## Releases
+
+Releases are tags, made by hand (`v0.1.0` first). A project pins the tag's commit SHA. There is no
+`v0`-style moving tag.
+
+## License
+
+[Apache-2.0](LICENSE). To report a vulnerability, see [SECURITY.md](SECURITY.md).
