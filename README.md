@@ -15,7 +15,9 @@ On each pull request into a project's default branch (`main` below), the reviewe
 2. asks a Claude model for findings, through the Claude Code CLI with no tools, on the maintainer's Claude
    subscription: one run for most pull requests, up to four for a large diff split at file boundaries, and one
    more try per run after an unusable answer. Its instructions are the project's `CLAUDE.md` and its
-   `review-change` and `security-audit` skills, read from the project's base branch;
+   `review-change` and `security-audit` skills, read from the project's base branch: each skill's
+   `SKILL.md` and, where the project has one, the `PROJECT.md` beside it (the project's own rules for
+   that skill);
 3. posts one review as the reviewer GitHub App: `COMMENT`, or `REQUEST_CHANGES` when a finding is blocking
    and the project allows it. It never approves.
 
@@ -32,12 +34,13 @@ each shows as a skipped check.
 
 ### Known limits
 
-- **The scan knows no project's own host names.** Besides the model's review, a fixed-rule scan reads the
-  lines added to golden files that were left out of the diff, and lists what may be real data (account
-  IDs, IP addresses, host names, key-like strings) under "Found in the files not reviewed". Example
-  domains and cloud providers' own endpoints are allowed; a project's own domain is not, so a golden file
-  that holds it is listed on every pull request that adds such a line. There is no input to allow names
-  yet.
+- **The scan knows a project's own host names only from the `own-hosts` input.** Besides the model's
+  review, a fixed-rule scan reads the lines added to golden files that were left out of the diff, and
+  lists what may be real data (account IDs, IP addresses, host names, key-like strings) under "Found in
+  the files not reviewed". Example domains and cloud providers' own endpoints are allowed. A project's
+  own domain is allowed only when the caller names it in `own-hosts`, and then exactly: `example.org`
+  does not allow `www.example.org`, and no name below a listed one is allowed. Without the input, a
+  golden file that holds the project's domain is listed on every pull request that adds such a line.
 
 ## Use it in a project
 
@@ -60,9 +63,11 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: timothymamo/agent-ci/.github/workflows/ai-review.yml@<COMMIT SHA OF THE TAG> # v0.1.0
+    uses: timothymamo/agent-ci/.github/workflows/ai-review.yml@<COMMIT SHA OF THE TAG> # v0.2.0
     with:
       request-changes: false
+      # The project's own host names, if its golden files show any; leave the line out otherwise.
+      own-hosts: example.org www.example.org
     secrets:
       AI_REVIEWER_APP_CLIENT_ID: ${{ secrets.AI_REVIEWER_APP_CLIENT_ID }}
       AI_REVIEWER_APP_PRIVATE_KEY: ${{ secrets.AI_REVIEWER_APP_PRIVATE_KEY }}
@@ -77,7 +82,7 @@ Every line matters:
   request changes, and it is the only event under which the review runs: on any other event the called
   job is skipped.
 - **The commit SHA**, with the tag in a comment. Replace `<COMMIT SHA OF THE TAG>` with the 40-character
-  commit of an agent-ci release (`git ls-remote https://github.com/timothymamo/agent-ci 'refs/tags/v0.1.0^{}'`,
+  commit of an agent-ci release (`git ls-remote https://github.com/timothymamo/agent-ci 'refs/tags/v0.2.0^{}'`,
   or without `^{}` when that prints nothing). Renovate then moves the SHA and the comment together. Never
   call it by a branch or a tag alone.
 - **`permissions`** on the job: exactly `contents: read` and `pull-requests: read`. A called workflow can
@@ -92,6 +97,7 @@ Inputs:
 | Input | Type | Default | Meaning |
 |---|---|---|---|
 | `model` | string | `""` | The Anthropic model's name, passed to the Claude Code CLI's `--model`: letters, digits, `.` and `-` only, starting with a letter or digit, at most 64 characters (so no `[1m]` suffix). Empty is the reviewer's default, `claude-sonnet-5-5`. The job's log names the model asked. |
+| `own-hosts` | string | `""` | The project's own host names, separated by spaces, for example `example.org www.example.org`. The scan of the golden files left out of a review allows each exactly. At most 16 names; no wildcard, scheme, port or path. A value that is no host name fails the run. |
 | `request-changes` | boolean | `false` | `true` posts a review with a blocking finding as `REQUEST_CHANGES`. `false` posts every review as `COMMENT`. |
 
 ### 2. The `ai-review` environment and its secrets
@@ -206,8 +212,8 @@ able to change what runs with them. Three rules keep that true:
    reads the Claude Code pin and the install script from it. Nothing of the reviewer is read from the
    project. The build runs with `GOPROXY=off` and `GOTOOLCHAIN=local`: it downloads nothing.
 2. **The project is checked out at its base branch only, as data.** The second checkout names no ref, so
-   under `pull_request_target` it is `main`. From it the reviewer reads `CLAUDE.md` and the two skills,
-   and nothing there is built or run. A pull request that edits them is reviewed by `main`'s versions.
+   under `pull_request_target` it is `main`. From it the reviewer reads `CLAUDE.md`, the two skills
+   and each skill's `PROJECT.md` when there is one, and nothing there is built or run. A pull request that edits them is reviewed by `main`'s versions.
 3. **The pull request is never checked out.** It reaches the model as text, through the API. The model
    has no tools: it runs no command and reads no file.
 

@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/signal"
 	"time"
@@ -15,11 +17,15 @@ import (
 // variable can send the App's token to another host (ADR 0033).
 const gitHubAPI = "https://api.github.com"
 
-// main's instructions, read from the working directory, main's checkout.
+// main's instructions, read from the working directory, main's checkout. A
+// skill's PROJECT.md, beside its SKILL.md, holds the project's own rules for
+// that skill, where the project has any.
 const (
-	claudeMDPath      = "CLAUDE.md"
-	reviewChangePath  = ".claude/skills/review-change/SKILL.md"
-	securityAuditPath = ".claude/skills/security-audit/SKILL.md"
+	claudeMDPath             = "CLAUDE.md"
+	reviewChangePath         = ".claude/skills/review-change/SKILL.md"
+	reviewChangeProjectPath  = ".claude/skills/review-change/PROJECT.md"
+	securityAuditPath        = ".claude/skills/security-audit/SKILL.md"
+	securityAuditProjectPath = ".claude/skills/security-audit/PROJECT.md"
 )
 
 // The timeouts: GitHub's calls are quick, the model's answer can take minutes.
@@ -65,7 +71,7 @@ func run() int {
 	// String leaves the credentials out.
 	fmt.Printf("ai review: %s\n", settings)
 
-	instructions, err := readInstructions()
+	instructions, err := readInstructions(os.ReadFile)
 	if err != nil {
 		return fail(err)
 	}
@@ -77,6 +83,7 @@ func run() int {
 		Number:         settings.Number,
 		BotLogin:       settings.BotLogin,
 		RequestChanges: settings.RequestChanges,
+		OwnHosts:       settings.OwnHosts,
 		Instructions:   instructions,
 		// The job's log reads workflow commands from standard output (#343).
 		Notices: os.Stdout,
@@ -97,28 +104,45 @@ func run() int {
 	return 0
 }
 
-// readInstructions reads main's CLAUDE.md and review skills.
-// Each path is a constant, read by its own call.
-func readInstructions() (review.Instructions, error) {
-	claudeMD, err := os.ReadFile(claudeMDPath)
+// readInstructions reads main's CLAUDE.md and review skills with readFile
+// (os.ReadFile in production, relative to the working directory, main's
+// checkout). Each path is a constant, read by its own call. CLAUDE.md and the
+// two SKILL.md files must be there: a review never goes on without part of
+// its instructions. A PROJECT.md is the project's choice: one that does not
+// exist is no rule at all, and one that exists and cannot be read fails the
+// run like the others.
+func readInstructions(readFile func(name string) ([]byte, error)) (review.Instructions, error) {
+	claudeMD, err := readFile(claudeMDPath)
 	if err != nil {
 		return review.Instructions{}, fmt.Errorf("read %s from the default branch's checkout: %w", claudeMDPath, err)
 	}
 
-	reviewChange, err := os.ReadFile(reviewChangePath)
+	reviewChange, err := readFile(reviewChangePath)
 	if err != nil {
 		return review.Instructions{}, fmt.Errorf("read %s from the default branch's checkout: %w", reviewChangePath, err)
 	}
 
-	securityAudit, err := os.ReadFile(securityAuditPath)
+	reviewChangeProject, err := readProjectFile(readFile, reviewChangeProjectPath)
+	if err != nil {
+		return review.Instructions{}, err
+	}
+
+	securityAudit, err := readFile(securityAuditPath)
 	if err != nil {
 		return review.Instructions{}, fmt.Errorf("read %s from the default branch's checkout: %w", securityAuditPath, err)
 	}
 
+	securityAuditProject, err := readProjectFile(readFile, securityAuditProjectPath)
+	if err != nil {
+		return review.Instructions{}, err
+	}
+
 	return review.Instructions{
-		ClaudeMD:           string(claudeMD),
-		ReviewChangeSkill:  string(reviewChange),
-		SecurityAuditSkill: string(securityAudit),
+		ClaudeMD:             string(claudeMD),
+		ReviewChangeSkill:    string(reviewChange),
+		ReviewChangeProject:  string(reviewChangeProject),
+		SecurityAuditSkill:   string(securityAudit),
+		SecurityAuditProject: string(securityAuditProject),
 	}, nil
 }
 
@@ -169,4 +193,20 @@ func fail(err error) int {
 	fmt.Fprintf(os.Stderr, "::error title=AI review failed::%s\n", review.AnnotationData(err.Error()))
 
 	return 1
+}
+
+// readProjectFile reads a skill's PROJECT.md with readFile. A file that does
+// not exist is "", no rule of the project's; any other failure is an error
+// that names the file.
+func readProjectFile(readFile func(name string) ([]byte, error), path string) ([]byte, error) {
+	content, err := readFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("read %s from the default branch's checkout: %w", path, err)
+	}
+
+	return content, nil
 }

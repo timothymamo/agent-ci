@@ -41,8 +41,11 @@ type Config struct {
 	Number         int
 	BotLogin       string
 	RequestChanges bool
-	Instructions   Instructions
-	Notices        io.Writer
+	// OwnHosts are the project's own host names, which the scan of the files
+	// left out of the review allows exactly (ScanLeftOut).
+	OwnHosts     []string
+	Instructions Instructions
+	Notices      io.Writer
 }
 
 // Result is what a run did: the head it reviewed, the event it posted, how many
@@ -160,7 +163,7 @@ func Run(ctx context.Context, gh PullRequests, model Asker, cfg Config) (Result,
 
 	// The scan of the left-out files reaches the review's note alone: never
 	// the prompt, the findings or the event (issue #342).
-	posted := RenderFiltered(pr.HeadSHA, answer, event, diff, ScanLeftOut(raw))
+	posted := RenderFiltered(pr.HeadSHA, answer, event, diff, ScanLeftOut(raw, cfg.OwnHosts))
 
 	if err := gh.PostReview(ctx, cfg.Number, posted); err != nil {
 		return Result{}, err

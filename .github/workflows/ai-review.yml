@@ -35,6 +35,14 @@ on:
         type: string
         required: false
         default: ""
+      own-hosts:
+        description: >-
+          The project's own host names, separated by spaces (for example "example.org www.example.org").
+          The scan of the golden files left out of a review allows each name exactly, and no name below
+          it. At most 16. Empty allows none.
+        type: string
+        required: false
+        default: ""
       request-changes:
         description: >-
           Whether a review with a blocking finding is posted as REQUEST_CHANGES. False posts every
@@ -183,9 +191,9 @@ jobs:
           private-key: ${{ secrets.AI_REVIEWER_APP_PRIVATE_KEY }}
           permission-contents: read
           permission-pull-requests: write
-      # Run in the project's checkout, where the program reads CLAUDE.md and the two skills. Every value
-      # reaches the program through env: only, never through an expression in the script, the two inputs
-      # included. The program prints no credential and escapes every line it prints, so no text of the
+      # Run in the project's checkout, where the program reads CLAUDE.md, the two skills and, where the
+      # project has them, the PROJECT.md beside each skill. Every value reaches the program through env:
+      # only, never through an expression in the script, the three inputs included. The program prints no credential and escapes every line it prints, so no text of the
       # pull request or the model can become a workflow command. It hands CLAUDE_CODE_OAUTH_TOKEN to the
       # CLI in an environment of its own, which inherits nothing else of this step's.
       # No ANTHROPIC_API_KEY, here or anywhere: Claude Code prefers an API key over the subscription
@@ -201,6 +209,7 @@ jobs:
           AI_REVIEWER_TOKEN: ${{ steps.app.outputs.token }}
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           AI_REVIEW_MODEL: ${{ inputs.model }}
+          AI_REVIEW_OWN_HOSTS: ${{ inputs.own-hosts }}
           AI_REVIEW_REQUEST_CHANGES: ${{ inputs.request-changes }}
         run: |
           "${RUNNER_TEMP}/aireview" "${RUNNER_TEMP}/claude-code/package/claude"

@@ -3,6 +3,7 @@ package review
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -21,6 +22,11 @@ const (
 	// EnvModel is the model the caller chose, the reusable workflow's model
 	// input; unset or empty is DefaultModel.
 	EnvModel = "AI_REVIEW_MODEL"
+	// EnvOwnHosts is the project's own host names, the reusable workflow's
+	// own-hosts input: exact names separated by white space, which the scan
+	// of the files left out of a review allows (ScanLeftOut). Unset or empty
+	// is none.
+	EnvOwnHosts = "AI_REVIEW_OWN_HOSTS"
 	// EnvStepSummary is the file GitHub Actions appends a job's summary to,
 	// which the runner sets on every step: the skipped outcome adds one line to
 	// it (issue #367).
@@ -44,6 +50,7 @@ type Settings struct {
 	GitHubToken    string
 	ModelToken     string
 	Model          string
+	OwnHosts       []string
 	RequestChanges bool
 	StepSummary    string
 }
@@ -108,6 +115,13 @@ func SettingsFromEnv(lookup func(string) (string, bool)) (Settings, error) {
 	if !claudecode.ValidModel(s.Model) {
 		return Settings{}, fmt.Errorf("%w: %s is not a model name (letters, digits, '.' and '-', starting with a letter or digit, at most 64)", ErrSettings, EnvModel)
 	}
+
+	ownHosts, err := parseOwnHosts(lookupValue(lookup, EnvOwnHosts))
+	if err != nil {
+		return Settings{}, err
+	}
+
+	s.OwnHosts = ownHosts
 
 	switch lookupValue(lookup, EnvRequestChanges) {
 	case "", "false":
@@ -200,8 +214,71 @@ func isASCIILetterOrDigit(r rune) bool {
 }
 
 // String describes s without its credentials: the repository, number, login,
-// model and switch, and whether each credential is set, never its value.
+// model, own host names and switch, and whether each credential is set, never its value.
 func (s Settings) String() string {
-	return fmt.Sprintf("repository=%s pull_request=%d login=%s model=%s request_changes=%t github_token_set=%t model_token_set=%t",
-		s.Repository, s.Number, s.BotLogin, s.Model, s.RequestChanges, s.GitHubToken != "", s.ModelToken != "")
+	return fmt.Sprintf("repository=%s pull_request=%d login=%s model=%s own_hosts=%v request_changes=%t github_token_set=%t model_token_set=%t",
+		s.Repository, s.Number, s.BotLogin, s.Model, s.OwnHosts, s.RequestChanges, s.GitHubToken != "", s.ModelToken != "")
+}
+
+// MaxOwnHosts is the most names EnvOwnHosts may hold: a project's own few
+// names (its site's apex and www, say), never a list that grows with what its
+// golden files happen to hold.
+const MaxOwnHosts = 16
+
+// parseOwnHosts reads EnvOwnHosts' value: host names separated by white
+// space, returned lower-case, in order and once each. A word that is no host
+// name fails the run, and so do more than MaxOwnHosts names: the scan allows
+// each name exactly, so a wildcard, a suffix, a URL or a typo must not read as
+// a name, nor as nothing.
+func parseOwnHosts(value string) ([]string, error) {
+	var hosts []string
+
+	for word := range strings.FieldsSeq(value) {
+		host := strings.ToLower(word)
+		if !validOwnHost(host) {
+			return nil, fmt.Errorf("%w: %s holds %q, which is no host name (labels of ASCII letters, digits and '-' joined by '.', at least two, the last one no number; no wildcard, scheme, port or path)",
+				ErrSettings, EnvOwnHosts, word)
+		}
+
+		if !slices.Contains(hosts, host) {
+			hosts = append(hosts, host)
+		}
+	}
+
+	if len(hosts) > MaxOwnHosts {
+		return nil, fmt.Errorf("%w: %s holds %d host names, more than %d", ErrSettings, EnvOwnHosts, len(hosts), MaxOwnHosts)
+	}
+
+	return hosts, nil
+}
+
+// validOwnHost reports whether host, lower-case, is a host name of at least
+// two labels: at most 253 bytes, each label 1 to 63 of a-z, 0-9 and '-' that
+// neither starts nor ends with '-', and a last label that is not all digits,
+// so an IPv4 address is none.
+func validOwnHost(host string) bool {
+	if len(host) > 253 {
+		return false
+	}
+
+	labels := strings.Split(host, ".")
+	if len(labels) < 2 {
+		return false
+	}
+
+	for _, label := range labels {
+		if label == "" || len(label) > 63 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+
+		if strings.ContainsFunc(label, func(r rune) bool {
+			return (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '-'
+		}) {
+			return false
+		}
+	}
+
+	last := labels[len(labels)-1]
+
+	return strings.ContainsFunc(last, func(r rune) bool { return r < '0' || r > '9' })
 }

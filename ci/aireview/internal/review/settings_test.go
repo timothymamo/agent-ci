@@ -2,10 +2,12 @@ package review_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/google/go-cmp/cmp/cmpopts"
 
 	"github.com/timothymamo/agent-ci/ci/aireview/internal/review"
 )
@@ -353,5 +355,129 @@ func TestSettingsStringPrintsNoCredential(t *testing.T) {
 
 	if !strings.Contains(got, settings.Repository) {
 		t.Errorf("Settings.String() = %q, which does not name the repository %q", got, settings.Repository)
+	}
+}
+
+// TestSettingsFromEnvReadsTheOwnHosts pins the caller's own-hosts input: the
+// project's own host names, separated by white space, which the scan of the
+// files left out of a review then allows exactly. Unset or empty is none. The
+// names are kept lower-case, as the scan compares them, in the caller's order
+// and once each.
+func TestSettingsFromEnvReadsTheOwnHosts(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name  string
+		value *string
+		want  []string
+	}{
+		{name: "unset"},
+		{name: "empty", value: new("")},
+		{name: "white space alone", value: new(" \n\t ")},
+		{name: "one name", value: new("acme-widgets.com"), want: []string{"acme-widgets.com"}},
+		{
+			name:  "two names, any white space between and around them",
+			value: new("  acme-widgets.com\n\twww.acme-widgets.com "),
+			want:  []string{"acme-widgets.com", "www.acme-widgets.com"},
+		},
+		{name: "upper case is the same name", value: new("WWW.Acme-Widgets.COM"), want: []string{"www.acme-widgets.com"}},
+		{
+			name:  "a name given twice is kept once",
+			value: new("acme-widgets.com www.acme-widgets.com ACME-WIDGETS.COM"),
+			want:  []string{"acme-widgets.com", "www.acme-widgets.com"},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := validEnv()
+			if tc.value != nil {
+				env[review.EnvOwnHosts] = *tc.value
+			}
+
+			got, err := review.SettingsFromEnv(settingsLookup(env))
+			if err != nil {
+				t.Fatalf("SettingsFromEnv: %v", err)
+			}
+
+			if diff := cmp.Diff(tc.want, got.OwnHosts, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("Settings.OwnHosts (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// TestSettingsFromEnvRefusesWhatIsNoHostName pins that the own-hosts input
+// holds exact host names and nothing wider: a wildcard, a URL, a bare label,
+// an IP address or a suffix would allow names the project never listed, and a
+// typo that reads as none of them fails the run instead of silently allowing
+// nothing. The list is capped, so it stays a project's few names and never
+// grows into an allow list of whatever a golden file holds.
+func TestSettingsFromEnvRefusesWhatIsNoHostName(t *testing.T) {
+	t.Parallel()
+
+	tooMany := make([]string, 0, review.MaxOwnHosts+1)
+	for i := range review.MaxOwnHosts + 1 {
+		tooMany = append(tooMany, fmt.Sprintf("host-%d.acme-widgets.com", i))
+	}
+
+	tests := []struct {
+		name  string
+		value string
+	}{
+		{name: "a wildcard", value: "*.acme-widgets.com"},
+		{name: "a suffix", value: ".acme-widgets.com"},
+		{name: "a trailing dot", value: "acme-widgets.com."},
+		{name: "a URL", value: "https://acme-widgets.com"},
+		{name: "a path", value: "acme-widgets.com/docs"},
+		{name: "a port", value: "acme-widgets.com:443"},
+		{name: "an address", value: "info@acme-widgets.com"},
+		{name: "a bare label", value: "localhost"},
+		{name: "an IP address", value: "192.0.2.10"},
+		{name: "an empty label", value: "acme..com"},
+		{name: "a label that starts with a hyphen", value: "-acme.com"},
+		{name: "a label that ends with a hyphen", value: "acme-.com"},
+		{name: "a label over 63 characters", value: strings.Repeat("a", 64) + ".com"},
+		{name: "a name over 253 characters", value: strings.Repeat(strings.Repeat("a", 60)+".", 5) + "com"},
+		{name: "a comma between names", value: "acme-widgets.com,www.acme-widgets.com"},
+		{name: "a letter outside ASCII", value: "acm\u00e9-widgets.com"},
+		{name: "one bad name among good ones", value: "acme-widgets.com *.acme-widgets.com"},
+		{name: "more names than the cap", value: strings.Join(tooMany, " ")},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			env := validEnv()
+			env[review.EnvOwnHosts] = tc.value
+
+			got, err := review.SettingsFromEnv(settingsLookup(env))
+			if !errors.Is(err, review.ErrSettings) {
+				t.Fatalf("SettingsFromEnv with %s = %q: error %v, want one wrapping ErrSettings", review.EnvOwnHosts, tc.value, err)
+			}
+
+			if !strings.Contains(err.Error(), review.EnvOwnHosts) {
+				t.Errorf("SettingsFromEnv's error %q does not name %s", err, review.EnvOwnHosts)
+			}
+
+			if diff := cmp.Diff(review.Settings{}, got); diff != "" {
+				t.Errorf("SettingsFromEnv returned settings beside its error (-want +got):\n%s", diff)
+			}
+		})
+	}
+}
+
+// TestSettingsStringNamesTheOwnHosts pins that the job's log says which names
+// the scan allowed: they are the caller's public configuration, no credential.
+func TestSettingsStringNamesTheOwnHosts(t *testing.T) {
+	t.Parallel()
+
+	settings := review.Settings{Repository: "owner/name", Number: 42, OwnHosts: []string{"acme-widgets.com", "www.acme-widgets.com"}}
+
+	if got, want := settings.String(), "own_hosts=[acme-widgets.com www.acme-widgets.com]"; !strings.Contains(got, want) {
+		t.Errorf("Settings.String() = %q, which does not hold %q", got, want)
 	}
 }

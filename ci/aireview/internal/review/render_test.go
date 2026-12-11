@@ -1428,7 +1428,7 @@ func TestTheNoteSaysWhenAFileWasNotScanned(t *testing.T) {
 		t.Parallel()
 
 		got := review.RenderFiltered(headSHA, answer, review.EventComment, "",
-			review.ScanLeftOut(binaryFile("testdata/logo.golden")))
+			review.ScanLeftOut(binaryFile("testdata/logo.golden"), nil))
 
 		if want := "- `testdata/logo.golden` (binary, not scanned)\n"; !strings.Contains(got.Body, want) {
 			t.Errorf("the note holds no %q: a binary file no line of text is added by, so its count reads as nothing added, though the review neither read nor scanned it (issue #342, round 4 S4); body:\n%s",
@@ -1447,7 +1447,7 @@ func TestTheNoteSaysWhenAFileWasNotScanned(t *testing.T) {
 		t.Parallel()
 
 		got := review.RenderFiltered(headSHA, answer, review.EventComment, "",
-			review.ScanLeftOut(renamedFile("testdata/old.golden", "testdata/new.golden", `"a": "b"`)))
+			review.ScanLeftOut(renamedFile("testdata/old.golden", "testdata/new.golden", `"a": "b"`), nil))
 
 		// The new path is the file the change writes, and it shows its lines.
 		if want := "- `testdata/new.golden` (+1 line)\n"; !strings.Contains(got.Body, want) {
@@ -1477,7 +1477,7 @@ func TestTheNoteSaysWhenAFileWasNotScanned(t *testing.T) {
 		// because it is still there. Marking it renamed told the maintainer the
 		// file had gone, and a count beside it would read as nothing added.
 		got := review.RenderFiltered(headSHA, answer, review.EventComment, "",
-			review.ScanLeftOut(copiedFile("testdata/old.golden", "testdata/new.golden", `"a": "b"`)))
+			review.ScanLeftOut(copiedFile("testdata/old.golden", "testdata/new.golden", `"a": "b"`), nil))
 
 		// The copy's target is the file the change writes, and it shows its lines.
 		if want := "- `testdata/new.golden` (+1 line)\n"; !strings.Contains(got.Body, want) {
