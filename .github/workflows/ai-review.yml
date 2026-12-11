@@ -3,8 +3,9 @@ name: AI review
 # The AI reviewer as a reusable workflow. A project calls it from a workflow of its own that runs on
 # pull_request_target (README.md has the exact caller). ci/aireview reads the pull request through the
 # GitHub API as data, asks Claude for findings with the project's CLAUDE.md and its review-change and
-# security-audit skills, through one run of the Claude Code CLI on the maintainer's Claude subscription,
-# and posts one review as the reviewer App, COMMENT or REQUEST_CHANGES, never an approval. The review is
+# security-audit skills (each skill's SKILL.md and, where the project has one, its PROJECT.md), through the
+# Claude Code CLI on the maintainer's Claude subscription (one run for most pull requests, up to four for a
+# large diff, and one more try per run after an unusable answer), and posts one review as the reviewer App, COMMENT or REQUEST_CHANGES, never an approval. The review is
 # advice: it is never a required check, and a failed run (GitHub or the model failing, the subscription's
 # usage limit reached, an expired token) is a failing check, not a silent pass. A diff too large to
 # review or two unusable answers end in the skipped outcome: a COMMENT review saying so, a warning
@@ -13,8 +14,8 @@ name: AI review
 # What runs, and from where:
 # - The reviewer's program, the Claude Code pin and its install script come from agent-ci at the commit
 #   the caller names (job.workflow_sha), never from the project. A project pins that commit by SHA.
-# - The project is checked out at its base branch only, as data: its CLAUDE.md and its two skills are the
-#   reviewer's instructions. Nothing of the pull request is ever checked out, built or run; the pull
+# - The project is checked out at its base branch only, as data: its CLAUDE.md and its two skills, with
+#   their PROJECT.md files, are the reviewer's instructions. Nothing of the pull request is ever checked out, built or run; the pull
 #   request reaches the model as text, through the API.
 #
 # pull_request_target runs the base branch's copy of the caller, in the base repository's context,

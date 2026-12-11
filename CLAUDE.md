@@ -16,7 +16,7 @@ no address, nothing from a private repository.
 
 | To learn | Read |
 |---|---|
-| What the reviewer does, how a project calls it, why it is safe | [README.md](README.md), top to "Projects never run agent-ci's code from their own branch" |
+| What the reviewer does, how a project calls it, why it is safe, the Claude Code pin, the layout | [README.md](README.md), top to "Layout" |
 | How to change this repository: checks, what a change must keep, updates | [README.md, "Develop"](README.md#develop) |
 | When and how a release is made | [README.md, "Releases"](README.md#releases) |
 | Which versions get security fixes | [SECURITY.md](SECURITY.md) |
@@ -37,10 +37,15 @@ They hold unless the maintainer says otherwise in the session.
    you write the code.
 5. **One commit for each part of a change, and one for each fix of a failing check.**
 6. **Ask before a download.** A Go toolchain or a module that is not in the module cache, a linter's release:
-   say what would be downloaded and wait. With everything cached, `GOPROXY=off go test ./...` downloads nothing.
+   say what would be downloaded and wait. `go` fetches the toolchain `go.mod` names by itself when yours is
+   older, so run `GOPROXY=off go test -race ./...` first: it downloads nothing, and fails if something is
+   missing. Then ask.
 7. **Never weaken a safeguard to make a change fit.** `tests/check-workflows.sh` pins the workflows' triggers,
-   permissions, environment and checkouts. If a change needs one of its lines changed, stop and say so: that is
-   a change to the security model, and the maintainer's decision.
+   permissions, environment, checkouts and offline build. If a change needs one of its lines changed, stop and
+   ask before making it: that is a change to the security model, and the maintainer's decision.
 8. **Say what ran.** Name each check you ran and its result, and each one you did not run and why.
+
+A comment in the code that cites "CLAUDE.md rule N" means shift2eu's `CLAUDE.md`, where the code came from, not
+this file.
 
 When something here and the code disagree, the code is right: say so, and correct this file in the same change.
