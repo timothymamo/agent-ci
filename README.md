@@ -250,24 +250,132 @@ npm view @anthropic-ai/claude-code-linux-x64@<version> dist.integrity
 | `.github/workflows/claude-code-pin.yml` | The pin check, for this repository only. |
 | `.github/workflows/ci.yml` | This repository's own checks. |
 | `tests/check-workflows.sh` | Text checks of the workflows' safeguards. |
+| `CLAUDE.md` | The rules of an AI assistant's session in this repository. |
 
 The programs import the Go standard library only (golangci-lint's `depguard` rule holds that); the tests
 also use `go-cmp`.
 
 ## Develop
 
+A change is a pull request into `main`, squash-merged by the maintainer. The ruleset on `main` requires the pull
+request and no check, so nothing stops a merge with a failing check: merge only when every check is green. An AI
+assistant working here reads [CLAUDE.md](CLAUDE.md) first.
+
+### Checks
+
 ```sh
+go vet ./...
 go test -race ./...
 tests/check-workflows.sh
 ```
 
-CI also runs golangci-lint, govulncheck, shellcheck and actionlint, at the versions `ci.yml` pins. The
-tests fake GitHub, the npm registry and the Claude Code CLI; none reaches the network.
+The tests fake GitHub, the npm registry and the Claude Code CLI; none reaches the network. CI
+([ci.yml](.github/workflows/ci.yml)) runs these and four more, at the versions it pins:
+
+| Check | What it holds | Locally |
+|---|---|---|
+| Test | `go vet`, `go test -race` | The commands above |
+| Build the reviewer offline | The reviewer builds as the reusable workflow builds it: no download, and the Go of `go.mod` | `GOFLAGS=-mod=readonly GOPROXY=off GOTOOLCHAIN=local go build -trimpath -o /dev/null ./ci/aireview` (needs exactly `go.mod`'s Go installed) |
+| Lint | golangci-lint with [.golangci.yml](.golangci.yml): the programs import the standard library only, the tests also `go-cmp` | `golangci-lint run ./...` |
+| Lint shell scripts and workflows | shellcheck, actionlint, `tests/check-workflows.sh` | `shellcheck` on the scripts, `actionlint .github/workflows/*.yml` |
+| govulncheck | No known vulnerability the programs reach, in a module or in the standard library of `go.mod`'s Go | `govulncheck ./...`, run with that Go |
+| Claude Code pin | The pinned integrity is the npm registry's ([The Claude Code pin](#the-claude-code-pin)) | CI: it asks the npm registry |
+
+A check you cannot run locally is CI's: say so in the pull request.
+
+### What a change must keep
+
+- **A test first.** A change of behaviour comes with a test that fails without it.
+- **The standard library only** in the two programs. A new dependency is a decision, not a convenience: every
+  project's review would build it.
+- **The pull request is data.** The reviewer's instructions (`CLAUDE.md`, the two skills and their `PROJECT.md`)
+  come from the base branch's checkout; nothing of the pull request is checked out, built or run, and the model
+  has no tools.
+- **Values reach a script through `env:`**, never through an expression inside `run:`.
+- **Fail closed.** A setting that cannot be read as what it must be stops the run; it is never taken for empty.
+- **The safeguards `tests/check-workflows.sh` pins** (the trigger, the permissions, the environment, the
+  checkouts, the offline build). A change that needs one of its lines changed changes the security model: say so
+  in the pull request's first line.
+
+An input is added in five places, in one pull request: the `workflow_call` input and the review step's `env:` in
+[ai-review.yml](.github/workflows/ai-review.yml), `Settings` in `ci/aireview/internal/review/settings.go`
+(validated there), the Inputs table above, and the tests. `own-hosts` is the example to follow.
+
+The issue, PRD and ADR numbers in the code's comments are shift2eu's, where the code came from. They are history:
+a new comment needs none.
+
+### Updates
+
+Renovate ([renovate.json5](.github/renovate.json5)) opens pull requests at night and never merges.
+
+| The pull request | Before merging |
+|---|---|
+| GitHub Actions, Go modules | Every check green |
+| Go toolchain (`go.mod`'s `go` line, the one place the Go version is named) | Every check green. Then make a release: every caller's review builds the reviewer with that Go |
+| shellcheck | Its body says what to compare |
+| Claude Code | Replace the integrity by hand in the same pull request ([The Claude Code pin](#the-claude-code-pin)). Then make a release: callers get the new CLI only from a newer commit |
+
+**govulncheck fails on `main` and on every pull request** when the pinned Go has a standard-library vulnerability
+the programs reach. It is no fault of the pull request it shows on. The fix is the Go toolchain update, in a pull
+request of its own, merged first.
+
+### Handing over a pull request
+
+An assistant ends its work with the commands for the maintainer, the branch switch first, and says which checks
+it ran and which it left to CI:
+
+```sh
+cd ~/agent-ci
+git switch fix/what-it-fixes
+git push -u origin fix/what-it-fixes
+gh pr create --draft --base main --head fix/what-it-fixes \
+  --title "fix(scope): what changed" \
+  --body "What changed and why, in a few sentences."
+gh pr checks --watch && gh pr ready && \
+  gh pr merge --squash --delete-branch --subject "fix(scope): what changed"
+git switch main && git pull --ff-only
+git log --oneline -1
+```
+
+The `&&` chain stops before the merge when a check fails. Subjects are conventional commits:
+`feat`, `fix`, `docs`, `ci`, `chore`, with the program or area as the scope.
 
 ## Releases
 
-Releases are tags, made by hand (`v0.1.0` first). A project pins the tag's commit SHA. There is no
-`v0`-style moving tag.
+Releases are tags, made by hand by the maintainer. A project pins the tag's commit SHA, with the tag in a
+comment. There is no `v0`-style moving tag, and a tag is never moved or deleted: a caller's pin must keep meaning
+the same commit.
+
+**When.** After a merged change to anything a caller runs: `ci/aireview`, `ci/internal/claudecode`,
+`.github/workflows/ai-review.yml`, `.github/claude-code.yaml`, `.github/scripts/install-claude-code.sh`, `go.mod`
+or `go.sum`. A change to `ci.yml`, the tests or the documents alone needs none.
+
+**Which version.** While the major version is 0: the minor number for a new input or a change in what the
+reviewer does, the patch number for a fix or an update. Only the newest tag gets security fixes
+([SECURITY.md](SECURITY.md)).
+
+**Before the tag.** The caller example in ["The caller workflow"](#1-the-caller-workflow) and the `git ls-remote`
+line under it name the new tag; change them in the pull request that needs the release. CI on `main` is green.
+
+```sh
+cd ~/agent-ci
+git switch main && git pull --ff-only
+gh run list --branch main --workflow CI --limit 1      # expect: completed  success
+tag=v0.3.0
+git tag -a "$tag" -m "agent-ci $tag: what changed, in one line"
+git push origin "$tag"
+gh release create "$tag" --verify-tag --title "$tag" --notes "What changed for a caller, in a sentence or two."
+git rev-parse "$tag^{commit}"                          # the SHA callers pin
+```
+
+`gh release create` needs a login that may write releases here. `--verify-tag` makes it fail, instead of making a
+tag of its own, when the tag was not pushed. Check that both exist afterwards: a tag without a release still
+works for callers, but the Releases page is where a reader looks.
+
+**After the tag.** Nothing changes for a caller until its pin moves: by its Renovate, which moves the SHA and the
+tag together when its configuration says so, or by hand
+(`git ls-remote https://github.com/timothymamo/agent-ci "refs/tags/$tag^{}"`). A template that renders callers
+moves its own pin the same way.
 
 ## License
 
