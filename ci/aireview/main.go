@@ -83,6 +83,7 @@ func run() int {
 		Number:         settings.Number,
 		BotLogin:       settings.BotLogin,
 		RequestChanges: settings.RequestChanges,
+		OwnHosts:       settings.OwnHosts,
 		Instructions:   instructions,
 		// The job's log reads workflow commands from standard output (#343).
 		Notices: os.Stdout,

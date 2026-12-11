@@ -72,7 +72,13 @@ const MaxScanFindings = 20
 // pull request's own file list already shows them. A false positive is fixed
 // in the scan's rules, never with an allow list of paths: such a list grows
 // with every fixture, and a file on it hides real data (issue #365).
-func ScanLeftOut(raw string) LeftOut {
+//
+// ownHosts are the reviewed project's own host names, lower-case (the caller's
+// own-hosts input, Settings.OwnHosts): each is allowed exactly, so a golden
+// file that shows the project's site or contact address is no finding. No
+// name below one is allowed: unlike a provider's domain, x.<own host> is no
+// endpoint of a service but a name someone chose.
+func ScanLeftOut(raw string, ownHosts []string) LeftOut {
 	files := map[string]*LeftOutFile{}
 	asNew := map[string]bool{}
 
@@ -112,7 +118,7 @@ func ScanLeftOut(raw string) LeftOut {
 			}
 		}
 
-		count, findings := scanSection(text, newPath)
+		count, findings := scanSection(text, newPath, ownHosts)
 
 		target := file(newPath)
 		target.Added += count
@@ -184,7 +190,7 @@ func isBinarySection(section string) bool {
 // scanSection counts the lines a file section's hunks add and scans each, by
 // the line of the file's new side it is. The hunk headers' counts say where a
 // hunk ends, as in newSideLines, so a line of content never reads as a header.
-func scanSection(section, path string) (int, []ScanFinding) {
+func scanSection(section, path string, ownHosts []string) (int, []ScanFinding) {
 	var (
 		count            int
 		findings         []ScanFinding
@@ -198,7 +204,7 @@ func scanSection(section, path string) (int, []ScanFinding) {
 			case strings.HasPrefix(text, "+"):
 				count++
 
-				for _, kind := range scanLine(text[1:]) {
+				for _, kind := range scanLine(text[1:], ownHosts) {
 					findings = append(findings, ScanFinding{Path: path, Line: newLine, Kind: kind})
 				}
 
@@ -266,7 +272,7 @@ func scanSection(section, path string) (int, []ScanFinding) {
 //     and a digit (a secret access key), which may begin or end with "/" or
 //     "+"; a path, a URL or a JSON pointer is rarely exactly 40 long, and "-"
 //     ends a run.
-func scanLine(line string) []ScanKind {
+func scanLine(line string, ownHosts []string) []ScanKind {
 	var kinds []ScanKind
 
 	for _, rule := range []struct {
@@ -275,7 +281,7 @@ func scanLine(line string) []ScanKind {
 	}{
 		{ScanAccountID, hasAccountID},
 		{ScanIPv4, hasIPv4},
-		{ScanHostname, hasHostname},
+		{ScanHostname, func(line string) bool { return hasHostname(line, ownHosts) }},
 		{ScanKey, hasKey},
 	} {
 		if rule.found(line) {
@@ -423,8 +429,9 @@ var providerDomains = []string{
 }
 
 // isAllowedHost reports whether host, lower-case, is an example domain's name
-// or a provider's own endpoint (scanLine). No name of the reviewed project is
-// allowed: the reviewer serves any project, and knows none of their names.
+// or a provider's own endpoint (scanLine). It knows no name of the reviewed
+// project: the reviewer serves any project, and a project's own names come
+// from its caller (hasHostname's ownHosts).
 func isAllowedHost(host string) bool {
 	if slices.ContainsFunc(exampleDomains, func(domain string) bool {
 		return host == domain || strings.HasSuffix(host, "."+domain)
@@ -473,8 +480,9 @@ func isAWSRegion(label string) bool {
 	return last != "" && !strings.ContainsFunc(last, func(r rune) bool { return r < '0' || r > '9' })
 }
 
-// hasHostname reports whether line holds a host name (scanLine).
-func hasHostname(line string) bool {
+// hasHostname reports whether line holds a host name that is none of
+// ownHosts (scanLine).
+func hasHostname(line string, ownHosts []string) bool {
 	return anyRunAt(line, func(c byte) bool { return isASCIIAlnum(c) || c == '.' || c == '-' },
 		func(start, end int) bool {
 			run := line[start:end]
@@ -501,7 +509,7 @@ func hasHostname(line string) bool {
 				}
 			}
 
-			return !isAllowedHost(host)
+			return !slices.Contains(ownHosts, host) && !isAllowedHost(host)
 		})
 }
 

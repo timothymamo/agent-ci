@@ -793,7 +793,7 @@ func TestScanLeftOutFindsRealDataInTheFilesLeftOut(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			got := review.ScanLeftOut(tc.diff)
+			got := review.ScanLeftOut(tc.diff, nil)
 
 			if diff := cmp.Diff(tc.wantFiles, got.Files, cmpopts.EquateEmpty()); diff != "" {
 				t.Errorf("ScanLeftOut's files (-want +got):\n%s", diff)
@@ -851,7 +851,7 @@ func TestTheReviewReportsWhatTheScanFoundInTheFilesLeftOut(t *testing.T) {
 
 	got := review.RenderFiltered(headSHA,
 		review.Answer{Summary: renderSummary, Findings: []review.Finding{renderNoPosition}},
-		review.EventComment, "", review.ScanLeftOut(raw))
+		review.EventComment, "", review.ScanLeftOut(raw, nil))
 
 	wantFindings := []review.ScanFinding{
 		{Path: golden, Line: 1, Kind: review.ScanAccountID},
@@ -936,7 +936,7 @@ func TestTheScanFindingsAreCapped(t *testing.T) {
 		raw.WriteString(goldenAdds(path, `"endpoint": "8.8.4.4"`))
 	}
 
-	leftOut := review.ScanLeftOut(raw.String())
+	leftOut := review.ScanLeftOut(raw.String(), nil)
 
 	if len(leftOut.Findings) != total {
 		t.Fatalf("ScanLeftOut found %d findings in %d files, want %d: the scan reports every finding, and the review caps what it lists",
@@ -1005,4 +1005,62 @@ func TestTheScanFindingsAreCapped(t *testing.T) {
 	}
 
 	assertBodyWithinLimit(t, got.Body)
+}
+
+// TestScanLeftOutAllowsTheProjectsOwnHostsExactly pins the caller's own-hosts
+// list: a host name on it is the project's own and no finding, in any case of
+// letters and in an address; a name below it, beside it or merely ending in it
+// is still a finding, since the project serves only the names it listed and
+// any other is a name someone chose. Without the list every one of them is a
+// finding, as before.
+func TestScanLeftOutAllowsTheProjectsOwnHostsExactly(t *testing.T) {
+	t.Parallel()
+
+	const golden = "internal/report/testdata/report.golden"
+
+	raw := goldenAdds(golden,
+		`"contact": "info@acme-widgets.com"`,
+		`"site": "https://www.acme-widgets.com/docs"`,
+		`"shouted": "WWW.ACME-WIDGETS.COM"`,
+		`"api": "api.acme-widgets.com"`,
+		`"lookalike": "notacme-widgets.com"`,
+		`"deeper": "www.acme-widgets.com.evil-widgets.com"`,
+	)
+
+	finding := func(line int) review.ScanFinding {
+		return review.ScanFinding{Path: golden, Line: line, Kind: review.ScanHostname}
+	}
+
+	tests := []struct {
+		name     string
+		ownHosts []string
+		want     []review.ScanFinding
+	}{
+		{
+			name:     "the project's two names are allowed, and nothing near them",
+			ownHosts: []string{"acme-widgets.com", "www.acme-widgets.com"},
+			want:     []review.ScanFinding{finding(4), finding(5), finding(6)},
+		},
+		{
+			name:     "the apex alone allows no name below it",
+			ownHosts: []string{"acme-widgets.com"},
+			want:     []review.ScanFinding{finding(2), finding(3), finding(4), finding(5), finding(6)},
+		},
+		{
+			name: "without the list every name is a finding",
+			want: []review.ScanFinding{finding(1), finding(2), finding(3), finding(4), finding(5), finding(6)},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			got := review.ScanLeftOut(raw, tc.ownHosts)
+
+			if diff := cmp.Diff(tc.want, got.Findings, cmpopts.EquateEmpty()); diff != "" {
+				t.Errorf("ScanLeftOut's findings with own hosts %q (-want +got):\n%s", tc.ownHosts, diff)
+			}
+		})
+	}
 }
