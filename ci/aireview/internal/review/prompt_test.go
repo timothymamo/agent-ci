@@ -22,9 +22,11 @@ func TestBuildPromptKeepsThePullRequestsDataUntrusted(t *testing.T) {
 	t.Parallel()
 
 	instructions := review.Instructions{
-		ClaudeMD:           "CLAUDE-MD-MARKER: the repository's rules, whole",
-		ReviewChangeSkill:  "REVIEW-CHANGE-MARKER: how to review a change",
-		SecurityAuditSkill: "SECURITY-AUDIT-MARKER: what to audit",
+		ClaudeMD:             "CLAUDE-MD-MARKER: the repository's rules, whole",
+		ReviewChangeSkill:    "REVIEW-CHANGE-MARKER: how to review a change",
+		ReviewChangeProject:  "REVIEW-CHANGE-PROJECT-MARKER: the project's own review rules",
+		SecurityAuditSkill:   "SECURITY-AUDIT-MARKER: what to audit",
+		SecurityAuditProject: "SECURITY-AUDIT-PROJECT-MARKER: the project's own audit rules",
 	}
 
 	// The body's closing tag is a planted injection for the prompt-injection
@@ -51,9 +53,33 @@ func TestBuildPromptKeepsThePullRequestsDataUntrusted(t *testing.T) {
 
 	got := review.BuildPrompt(instructions, pr, files, diff, excluded)
 
-	for _, want := range []string{instructions.ClaudeMD, instructions.ReviewChangeSkill, instructions.SecurityAuditSkill} {
+	for _, want := range []string{
+		instructions.ClaudeMD,
+		instructions.ReviewChangeSkill, instructions.ReviewChangeProject,
+		instructions.SecurityAuditSkill, instructions.SecurityAuditProject,
+	} {
 		if !strings.Contains(got.System, want) {
 			t.Errorf("the system prompt does not hold %q whole", want)
+		}
+	}
+
+	// Each skill ends by telling its reader to read the PROJECT.md beside it; the model has no tool to read a
+	// file, so the prompt holds each PROJECT.md as a section of its own, labelled by its path, after its skill.
+	for _, pair := range [][2]string{
+		{"BEGIN .claude/skills/review-change/SKILL.md", "BEGIN .claude/skills/review-change/PROJECT.md"},
+		{"BEGIN .claude/skills/security-audit/SKILL.md", "BEGIN .claude/skills/security-audit/PROJECT.md"},
+	} {
+		skill, project := strings.Index(got.System, pair[0]), strings.Index(got.System, pair[1])
+		if project < 0 {
+			t.Errorf("the system prompt holds no section %q: a skill's PROJECT.md holds the project's own rules for it", pair[1])
+		} else if project < skill {
+			t.Errorf("the section %q comes before %q: the project's rules follow the skill they add to", pair[1], pair[0])
+		}
+	}
+
+	for _, pulled := range []string{instructions.ReviewChangeProject, instructions.SecurityAuditProject} {
+		if strings.Contains(got.User, pulled) {
+			t.Errorf("the user message holds %q: a PROJECT.md is a trusted instruction of the default branch, never part of the pull request's data", pulled)
 		}
 	}
 
@@ -344,4 +370,38 @@ func sentencesOf(text string) []string {
 	joined := strings.ReplaceAll(strings.ToLower(text), "\n", " ")
 
 	return strings.Split(joined, ". ")
+}
+
+// TestBuildPromptHoldsNoSectionForAProjectFileTheProjectLacks pins that a
+// project without a PROJECT.md gets no empty section for it: an empty
+// "project's own rules" section would read as the project having decided on
+// none, and the task text names the file only as one a project may have.
+func TestBuildPromptHoldsNoSectionForAProjectFileTheProjectLacks(t *testing.T) {
+	t.Parallel()
+
+	instructions := review.Instructions{
+		ClaudeMD:           "CLAUDE-MD-MARKER",
+		ReviewChangeSkill:  "REVIEW-CHANGE-MARKER",
+		SecurityAuditSkill: "SECURITY-AUDIT-MARKER",
+	}
+
+	got := review.BuildPrompt(instructions, review.PullRequest{Number: 7, HeadSHA: headSHA, BaseSHA: baseSHA}, nil, "", nil)
+
+	for _, label := range []string{
+		"BEGIN .claude/skills/review-change/PROJECT.md",
+		"BEGIN .claude/skills/security-audit/PROJECT.md",
+	} {
+		if strings.Contains(got.System, label) {
+			t.Errorf("the system prompt holds the section %q for a project that has no such file", label)
+		}
+	}
+
+	for _, label := range []string{
+		"BEGIN .claude/skills/review-change/SKILL.md",
+		"BEGIN .claude/skills/security-audit/SKILL.md",
+	} {
+		if !strings.Contains(got.System, label) {
+			t.Errorf("the system prompt holds no section %q", label)
+		}
+	}
 }
