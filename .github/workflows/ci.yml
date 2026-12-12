@@ -89,7 +89,7 @@ jobs:
           GOFLAGS: -mod=readonly
         with:
           # renovate: datasource=github-releases depName=golangci/golangci-lint
-          version: v2.15.0
+          version: v2.16.0
           skip-cache: true
 
   lint-shell:
