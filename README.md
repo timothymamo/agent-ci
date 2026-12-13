@@ -63,7 +63,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: timothymamo/agent-ci/.github/workflows/ai-review.yml@<COMMIT SHA OF THE TAG> # v0.2.0
+    uses: timothymamo/agent-ci/.github/workflows/ai-review.yml@<COMMIT SHA OF THE TAG> # v0.2.1
     with:
       request-changes: false
       # The project's own host names, if its golden files show any; leave the line out otherwise.
@@ -82,7 +82,7 @@ Every line matters:
   request changes, and it is the only event under which the review runs: on any other event the called
   job is skipped.
 - **The commit SHA**, with the tag in a comment. Replace `<COMMIT SHA OF THE TAG>` with the 40-character
-  commit of an agent-ci release (`git ls-remote https://github.com/timothymamo/agent-ci 'refs/tags/v0.2.0^{}'`,
+  commit of an agent-ci release (`git ls-remote https://github.com/timothymamo/agent-ci 'refs/tags/v0.2.1^{}'`,
   or without `^{}` when that prints nothing). Renovate then moves the SHA and the comment together. Never
   call it by a branch or a tag alone.
 - **`permissions`** on the job: exactly `contents: read` and `pull-requests: read`. A called workflow can
