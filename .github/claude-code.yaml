@@ -6,5 +6,5 @@
 # every bump; the Claude Code pin check (ci/claudecodepin) fails the pull
 # request until it matches what the registry publishes.
 # renovate: datasource=npm depName=@anthropic-ai/claude-code-linux-x64
-version: 2.1.348
+version: 2.1.351
 integrity: sha512-Iv4CYqkqq2qW5HaucNXZxc+iww//KiZqpgjoKRm/uT4NcXxSGJAdCUE5t2MCar7K9L5N+UuRb3G+L3Awvea9qQ==
