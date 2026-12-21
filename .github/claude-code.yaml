@@ -7,4 +7,4 @@
 # request until it matches what the registry publishes.
 # renovate: datasource=npm depName=@anthropic-ai/claude-code-linux-x64
 version: 2.1.353
-integrity: sha512-/P3ZLAFSDDfeEs2Uo3HSZ/g1RPOdNJ4Jl5n+aGNiFbvDyazzBlUj7AP+CX876oRwCgfTugSvRz5AG74gL7JdYg==
+integrity: sha512-LLVrbo5J4D4//6I7dIgjByiWa11cKTS4Urj61LyE454PR8oa4jnp9xmDXqTihZ9qd6tvGhVaxwHvUBsM2htqcg==
