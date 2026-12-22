@@ -350,7 +350,8 @@ The other pull request is then brought up to date with `main`, which runs its ch
 ### Handing over a pull request
 
 An assistant ends its work with the commands for the maintainer, the branch switch first, and says which checks
-it ran and which it left to CI:
+it ran and which it left to CI. `~/agent-ci` in the blocks below is the clone: where the maintainer keeps it in
+another folder, the commands name that folder.
 
 ```sh
 cd ~/agent-ci
